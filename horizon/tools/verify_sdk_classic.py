@@ -114,7 +114,7 @@ def placement(reader, actual: dict, control: dict, reference: dict) -> dict:
     }
 
 
-def inspect(reader, world: Path, control: Path | None) -> dict:
+def inspect(reader, world: Path, control: Path | None, *, isolated_placement: bool = False) -> dict:
     fixture = ROOT / "horizon/tests/fixtures/classic-runtime-v1/targets.json"
     targets = json.loads(fixture.read_text(encoding="utf-8"))
     data = settings(reader, world)
@@ -128,6 +128,8 @@ def inspect(reader, world: Path, control: Path | None) -> dict:
     runs = json.loads(reference.read_text(encoding="utf-8"))["runs"]
     features = {row["biome"]: row for row in runs[0]["observed"]["observations"]}
     for name, point in targets["targets"].items():
+        if isolated_placement and name not in features:
+            continue
         x, y, z = (point[k] for k in "xyz")
         cx, cz = x // 16, z // 16
         column = chunk(reader, world, cx, cz)
@@ -154,8 +156,12 @@ def main() -> int:
     parser.add_argument("--horizon", type=Path, required=True)
     parser.add_argument("--world", type=Path, required=True)
     parser.add_argument("--without-features", type=Path)
+    parser.add_argument("--isolated-placement", action="store_true",
+                        help="Require the 0.1.0 material and column counts in the isolated comparison")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
+    if args.isolated_placement and args.without_features is None:
+        parser.error("--isolated-placement requires --without-features")
     if args.report.exists():
         parser.error("Choose a fresh report path")
     for save in (args.world, args.without_features):
@@ -167,7 +173,8 @@ def main() -> int:
         sys.path.insert(0, str(checkout / "tools"))
         import world_compare
 
-        result = inspect(world_compare, args.world, args.without_features)
+        result = inspect(world_compare, args.world, args.without_features,
+                         isolated_placement=args.isolated_placement)
     except (OSError, KeyError, ValueError) as error:
         parser.error(str(error))
     result["readerHorizonRevision"] = revision
@@ -193,6 +200,14 @@ def main() -> int:
             ("reterraforged:stone_forest", "minecraft:stone"),
         ):
             ok &= material in checks[biome]["changesFromAirToFeatureMaterials"]
+        if args.isolated_placement:
+            for biome, row in checks.items():
+                matches = row["matchesIsolatedMaterialCounts"]
+                if biome in ("reterraforged:bryce", "reterraforged:stone_forest"):
+                    matches &= row["changesFromAirToFeatureMaterials"] == row["changesToFeatureMaterials"]
+                if not matches:
+                    print(f"Isolated 0.1.0 placement differs for {biome}")
+                ok &= matches
     return 0 if ok else 1
 
 

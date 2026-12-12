@@ -18,9 +18,31 @@ from stage_classic_datapack import generated_files
 
 MIXINS_REVISION = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 VERSION = "0.2.0-classic.dev3"
+GEOLOGY = {
+    "bryce": "bryce_surface",
+    "stone_forest": "stone_forest_surface",
+    "marshland": "classic_marsh_surface",
+}
 
 
-def classic_files(resources: Path, preset: dict, *, zero_geology: bool = False) -> dict[Path, object]:
+def isolate_placement(files: dict[Path, object]) -> None:
+    """Match the 0.1.0 placement fixture without changing vanilla biomes or tags."""
+    root = Path("data/reterraforged/worldgen/biome")
+    for biome, feature in GEOLOGY.items():
+        steps = files[root / f"{biome}.json"]["features"]
+        if not steps or f"reterraforged:{feature}" not in steps[0]:
+            raise ValueError(f"Expected {feature} in the first step of {biome}")
+    for path, biome in files.items():
+        if path.parent == root:
+            steps = [[] for _ in biome["features"]]
+            if path.stem in GEOLOGY:
+                steps[0].append(f"reterraforged:{GEOLOGY[path.stem]}")
+            biome["features"] = steps
+
+
+def classic_files(
+    resources: Path, preset: dict, *, zero_geology: bool = False, isolated_placement: bool = False
+) -> dict[Path, object]:
     files = generated_files(resources)
     files.pop(Path("required-native-features.json"))
     # Keep the original feature resource ids. The registered types belong to
@@ -31,11 +53,13 @@ def classic_files(resources: Path, preset: dict, *, zero_geology: bool = False) 
             if kind not in {"reterraforged:classic_pillar", "reterraforged:swamp_surface"}:
                 raise ValueError(f"Unregistered classic feature type {kind}")
             value["type"] = "terraforged:" + kind.split(":", 1)[1]
+    if isolated_placement:
+        isolate_placement(files)
     if zero_geology:
         # Preserve every configured feature, biome and placement step index.
         # Only suppress the three invocations measured by verify_sdk_classic.
         placed = Path("data/reterraforged/worldgen/placed_feature")
-        for name in ("bryce_surface", "stone_forest_surface", "classic_marsh_surface"):
+        for name in GEOLOGY.values():
             feature = files[placed / f"{name}.json"]
             if feature["feature"] != f"reterraforged:{name}":
                 raise ValueError(f"Unexpected configured feature in {name}")
@@ -49,9 +73,12 @@ def classic_files(resources: Path, preset: dict, *, zero_geology: bool = False) 
     return files
 
 
-def stage(output: Path, horizon: Path, resources: Path | None = None, *, zero_geology: bool = False) -> None:
-    if zero_geology and resources is None:
-        raise ValueError("The geology control needs --resources to stage both presets")
+def stage(
+    output: Path, horizon: Path, resources: Path | None = None, *,
+    zero_geology: bool = False, isolated_placement: bool = False,
+) -> None:
+    if (zero_geology or isolated_placement) and resources is None:
+        raise ValueError("Geology tests need --resources to stage both presets")
     revision = checked_revision(horizon)
     root = ROOT / "horizon"
     preset = None
@@ -144,7 +171,7 @@ mixins = "{MIXINS_REVISION}"
 """, encoding="utf-8")
     if preset is not None:
         files = {
-            **classic_files(resources, preset, zero_geology=zero_geology),
+            **classic_files(resources, preset, zero_geology=zero_geology, isolated_placement=isolated_placement),
             Path("data/terraforged/worldgen/world_preset/default.json"): preset,
             Path("data/minecraft/tags/worldgen/world_preset/normal.json"): {
                 "values": ["terraforged:default", "terraforged:classic"],
@@ -203,6 +230,8 @@ def main() -> int:
     parser.add_argument("--horizon", required=True, type=Path, help="Clean Horizon checkout with all three APIs")
     parser.add_argument("--resources", type=Path, help="Prepared Horizon 26.3 resources, to include both world presets")
     parser.add_argument("--zero-geology", action="store_true", help="Test control only. Suppress pillars and marsh placement")
+    parser.add_argument("--isolated-placement", action="store_true",
+                        help="Test only. Keep only the three geology features in Classic biome feature lists")
     parser.add_argument("--pack", action="store_true", help="Also create a sibling .hmod for this exact engine")
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink():
@@ -214,7 +243,7 @@ def main() -> int:
     try:
         resources = args.resources.resolve() if args.resources is not None else None
         horizon = args.horizon.resolve()
-        stage(output, horizon, resources, zero_geology=args.zero_geology)
+        stage(output, horizon, resources, zero_geology=args.zero_geology, isolated_placement=args.isolated_placement)
         if archive:
             contents = pack(output, horizon)
             write_archive(output, archive, contents)

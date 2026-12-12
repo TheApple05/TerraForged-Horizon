@@ -7,8 +7,16 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 ## Next playable milestones
 
-The [first stock client run](sdk-stock-check.md) covers the editor and
-Re-Create. For spawn, track the [initial search center](https://github.com/horizon-rust/horizon/issues/21918).
+The [stock client check](sdk-stock-check.md) covers the editor and
+Re-Create. The [Classic client check](sdk-classic-check.md)
+tracks the separate development build, including spawn and copied saves.
+
+**Start a fresh world on the development build.** Try seed `8675309`
+in both presets. Choose **TerraForged Classic** for the
+[landmark tour](sdk-classic-check.md#reproduce-the-paired-worlds).
+Use **TerraForged** to compare continent sizes 3000 and 5300. The stock
+branch supports the editor, but two of three default test seeds put the
+player underwater on the pinned Nightly.
 
 | Milestone | Playable result | Evidence needed to advance |
 | --- | --- | --- |
@@ -18,21 +26,60 @@ Re-Create. For spawn, track the [initial search center](https://github.com/horiz
 | 4 · Return to a world | Load a **copy** of a 0.1.0 save and explore past its old frontier. | Compare existing chunks, seed, player data and settings before and after. Generate across the boundary, reopen, then check recovery from an interrupted save. Preserve the original and its runtime. |
 | 5 · Qualify a candidate | Install from a clean launcher instance and play the exact package. | Match the [0.1.0 release checks](windows-0.1.0-release.md), including authenticated Play, a 45-minute exploration run and independent save inspection. Record package hashes, exact engine revision, memory, generation stalls and recovery. |
 
+## What works in the development build
+
+The editor kept distinct settings after switching worlds with the same
+seed. All 17 Classic biome checks and all three placement comparisons
+passed. Across two groups of 11 survival worlds each, every observed start
+and respawn was dry. A separate terrain sweep found at least one dry
+height near every suggestion for 4096 seeds at two continent sizes.
+Only the played worlds tested real player clearance and fluids.
+
+A copy of the old save generated across the frontier and reopened. A
+process interruption during a 64-chunk edit kept only one chunk of the
+change. Preserve the entire original save and its runtime. Use the copy
+tool for experiments only.
+
 ## Keep the two builds independent
 
-The [stock build](../../horizon/native-sdk/README.md) uses only published APIs.
+The [stock build](https://github.com/TheApple05/TerraForged-Horizon/blob/ecb7380e67388f2ef774ccf363a2e1a63fe1c7cf/horizon/native-sdk/README.md) uses only published APIs.
 Its terrain settings belong to each Overworld's density nodes. Test it after
-each Nightly change before advancing the pin. Keep comparison inputs fixed so
+each Nightly change before advancing the pin. Switch seeds after a long
+trip without restarting the client. A structure search can outlive a world
+and still need its terrain cache. Keep comparison inputs fixed so
 a change in Horizon's own terrain is distinguishable from a mod regression.
 
 The [Classic integration branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
-depends on two small upstream changes. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
+depends on three upstream changes. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
 selects biomes for a particular source. The [feature queries](https://github.com/horizon-rust/horizon/pull/21911)
 let pillars read nearby unzoomed biomes and let marshes use the world's sea level.
-Retest against the first published build containing both before combining them
-with the stock package. Keep the classic settings fixed until terrain, biome
-selection and features can all read the same per-world configuration. Two
-worlds can share a seed and still need different terrain.
+The [spawn center](https://github.com/horizon-rust/horizon/pull/21925)
+lets Horizon start looking for safe ground on the selected continent.
+TerraForged can suggest a nearby continent if the first center falls in
+the ocean. Keep the [Java reference calculation](configured-spawn.md)
+and the extra land check separate so each can be tested independently.
+
+## Move from the development engine to Nightly
+
+1. **Take spawn first if it lands separately.** Keep the same three stock
+   seeds as controls. Add the two failure cases covered by the
+   [land check](sdk-classic-check.md#spawn-and-respawn). A centered start
+   can still be underwater. Require a dry survival start and respawn in the
+   played worlds before recommending the preview for survival.
+2. **Bring Classic across as a unit.** Wait for a published engine with
+   the mapper, feature queries and spawn hook. Pin that checkout in
+   `check_native_sdk.py`. Its revision also goes into the package through
+   `stage_native_sdk.py`. Rebuild the package from a fresh stage with new
+   resources. Repeat both client checks on that exact installation.
+3. **Keep Classic fixed while testing the editor.** Only expose Customize
+   there once terrain, biome selection and feature placement can all read
+   the same per-world configuration. Test two saved worlds with the same
+   seed and different settings in both opening orders. A cache keyed only
+   by seed would let one world's decorations leak into the other.
+4. **Choose a save policy from the comparison.** Verify a copy at the old
+   frontier. Keep 0.1.0 available even if a particular copy works.
+   Decide separately whether to support upgrades or ship a fresh-world
+   preview.
 
 ## Release decisions
 
