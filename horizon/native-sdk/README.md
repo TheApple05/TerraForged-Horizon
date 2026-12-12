@@ -1,5 +1,10 @@
 # TerraForged terrain for Horizon's native SDK
 
+**Start with a fresh world and seed `8675309`.** The stock spawn search put
+the player underwater on both creation and respawn with seeds `77` and
+`-9223372036854775767`. See the [stock client check](../../docs/horizon/sdk-stock-check.md)
+for the tested package, reproduction steps and the aquifer comparison.
+
 The SDK route starts with the bundled TerraForged kernel. A datapack density node can use
 `{"type":"terraforged:cell","field":"height"}` or another name from `CellField`.
 `"quantize_height":true` selects TerraForged's quantized height calculation.
@@ -42,11 +47,11 @@ the draft, **Cancel** discards it and **Reset** clears the overrides in the
 draft. This Nightly includes the [Re-Create fix](https://github.com/horizon-rust/horizon/pull/20244)
 for restoring a custom preset's identity.
 
-This preset is a development checkpoint for the default terrain. The legacy
-continent-centered spawn, configurable biome selection, and classic pillar and
-marsh decoration still need integration. Existing TerraForged worlds use the
-legacy patched runtime until a migrated world passes independent saved-chunk and
-generation checks.
+This preset previews editable terrain with vanilla biomes. The separate
+[Classic branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
+tracks the optional biome variants, decoration and continent-centered spawn.
+Keep existing worlds on their matching runtime. The [roadmap](../../docs/horizon/sdk-roadmap.md)
+tracks the remaining compatibility checks.
 
 ## Classic biome resources
 

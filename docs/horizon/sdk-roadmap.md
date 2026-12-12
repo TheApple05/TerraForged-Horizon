@@ -7,8 +7,9 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 ## Next playable milestones
 
-The [first stock client run](sdk-stock-check.md) covers the editor and
-Re-Create. For spawn, track the [initial search center](https://github.com/horizon-rust/horizon/issues/21918).
+The [stock client check](sdk-stock-check.md) covers the editor and
+Re-Create. The stock preview still starts some players underwater. The
+separate Classic branch tests a continent-centered spawn search.
 
 | Milestone | Playable result | Evidence needed to advance |
 | --- | --- | --- |
@@ -20,17 +21,19 @@ Re-Create. For spawn, track the [initial search center](https://github.com/horiz
 
 ## Keep the two builds independent
 
-The [stock build](../../horizon/native-sdk/README.md) uses only published APIs.
+The [stock build](https://github.com/TheApple05/TerraForged-Horizon/blob/codex/stock-nightly-density/horizon/native-sdk/README.md) uses only published APIs.
 Its terrain settings belong to each Overworld's density nodes. Test it after
 each Nightly change before advancing the pin. Keep comparison inputs fixed so
 a change in Horizon's own terrain is distinguishable from a mod regression.
 
 The [Classic integration branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
-depends on two small upstream changes. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
+depends on three upstream changes. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
 selects biomes for a particular source. The [feature queries](https://github.com/horizon-rust/horizon/pull/21911)
 let pillars read nearby unzoomed biomes and let marshes use the world's sea level.
-Retest against the first published build containing both before combining them
-with the stock package. Keep the classic settings fixed until terrain, biome
+The [spawn center](https://github.com/horizon-rust/horizon/pull/21925)
+lets Horizon start looking for safe ground on the selected continent.
+Retest on the first published build containing all three before combining
+them with the stock package. Keep the Classic settings fixed until terrain, biome
 selection and features can all read the same per-world configuration. Two
 worlds can share a seed and still need different terrain.
 
