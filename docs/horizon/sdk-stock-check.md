@@ -1,20 +1,30 @@
 # Stock SDK client check · Windows x64
 
-The [SDK build](../../horizon/native-sdk/README.md) used the 26.3 Nightly
-`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`. Its four SDK tests passed.
-Horizon Launcher 0.2.109 compiled the flat project and selected
-`native-11cd443-71644e9898c1` in a separate instance. Installing the same
-source as a local HMOD selected the cached optimized build. The archive was
-packed twice with that revision's `Package::pack_directory`, with identical
-bytes. All 73 entries matched the flat project, including three license files.
-The package check reported an unsigned, exact-build-only native mod.
+**Use a fresh test world.** Seed `8675309` gave a dry survival start. Two
+of the three default seeds put the player underwater on creation and
+respawn. This is an editor and terrain preview. Keep 0.1.0 saves on the
+matching release.
 
-The isolated launcher profile had no signed-in account. The interaction tests
-below used an offscreen source build of that same Horizon revision, its
-`horizon_mod_host::main_with` entry point, the launcher-staged TerraForged
-source, the official controller and a copy of locally prepared resources.
-This exercises actual client screens, survival, generation and saves.
-Authenticated launcher Play on the packaged binary is still outstanding.
+## Build and install
+
+The [stock source](https://github.com/TheApple05/TerraForged-Horizon/tree/44e9f3b5f237fa0cfb4067de8f86e28daa614424)
+targets Horizon Nightly `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`
+for Minecraft Java 26.3. All nine adapter tests and four SDK tests passed.
+The pinned `Package::pack_directory` produced identical archives twice.
+The package checker reported an unsigned, exact-build-only native mod.
+The local HMOD is 157,425 bytes, SHA-256
+`0511ca7bc259d4eb7a1530408f956e44cd301c94381d4b6b255ba50cf0227d34`.
+
+Horizon Launcher 0.2.109 built the installed HMOD in a fresh instance and
+selected `native-11cd443-c2852bb84eb2`. All 73 staged files matched the
+installed archive, including three licenses. The isolated profile was
+signed out. Authenticated Play of this package remains unverified.
+
+The interaction checks used the matching offscreen Horizon source build,
+its `horizon_mod_host::main_with` entry point, the same 73 files, the
+official controller and locally prepared resources. Rebuilding the preset
+changed only the Overworld settings in the default preset file. The native
+client executable used for these checks was unchanged.
 
 ## Reproduce the editor check
 
@@ -30,44 +40,68 @@ Authenticated launcher Play on the packaged binary is still outstanding.
    then repeat from the original with Reset and Done. Compare
    `data/minecraft/world_gen_settings.dat` with Horizon's `tools/world_compare.py`.
 
-All 206 Overworld `terraforged:cell` nodes in the original and first copy
-contained the same single override. The reset copy had no override. There
-were no TerraForged nodes in the other dimensions. The original and first
-copy shared generation-file SHA-256
-`5918bed1fb3b2cc96a6c96d544230d571e5a053078b15365de3d78f7c2aea7f2`.
+All 308 Overworld `terraforged:cell` nodes in the original and first copy
+contained the single override. The reset copy had no overrides. No other
+dimension contained these nodes. After both copies were explored, all 33
+files in the source save were unchanged. The original, reopened original
+and unchanged Re-Create shared the generation-file SHA-256
+`f3048b9d4f592d086d2b697302ceccba9e4f0e9daed3be02ee886f9df6b87515`.
 The reset copy recorded
-`35499445fb569cb5451cf52d6fd2d84dce6a9d3c723d2939c0d5719122c767d4`.
-All 35 files of the original save remained byte-identical after both copies
-were created and explored.
+`0c3d54293320b3a172e0bbae46a5a11ec541e57e08bc81fd04ac15f2b8673b94`.
 
 ## Where the terrain changes
 
-In each copy, go to X 16392, Z −32760. Compare the full 3×3 chunks centered
-on chunk (1024, −2048) from Y −64 through 319. The default setting produced
-desert and the larger setting produced ocean. The saves differed in 90,704
-of 884,736 block IDs and all 13,824 stored biome samples. Both views were
-also observed at Y 80, yaw 135°, pitch 22° and render distance 8.
+In each copy, visit X 16392, Z −32760. Use Y 80, yaw 135°, pitch 22° and
+render distance 8. At size 3000 the view shows desert and a village. At
+5300 it shows ocean. In the full 3 × 3 chunks centered on (1024, −2048),
+from Y −64 to 319, 93,174 of 884,736 block IDs and all 13,824 stored biome
+samples differed.
 
-Do not use a byte comparison of played chunks to certify generation parity.
-At spawn, the original and the unchanged Re-Create had the same 13,824 biome
-samples, but 405 block IDs differed. These involved water, gravel, dirt and
-grass after different amounts of simulation.
+Even identical settings can leave differences in played worlds. Near the
+origin the original and unchanged Re-Create had identical biome samples
+and differed at 17 block IDs. Use generator snapshots for exact parity.
+
+## Why water changed
+
+Horizon decodes the aquifer settings separately from the noise router.
+The prior stock adapter left the exclusion and preliminary surface inputs
+pointing at vanilla densities. The same per-world definitions now apply
+to the 206 router nodes, 2 exclusion nodes and 100 surface-level nodes.
+
+As a separate test, a Classic development client with the biome mapper
+and feature queries generated seed `8675309` twice. Both runs used the
+same binary. Only those two aquifer inputs changed. In each run the
+comparison used the same 0.1.0 exploration save and 3 × 3 full chunks
+around each of the [17 sites](../../horizon/tests/fixtures/classic-runtime-v1/targets.json).
+
+| Compared with 0.1.0 across 153 chunks | Earlier settings | Corrected settings |
+| --- | ---: | ---: |
+| Different block IDs out of 15,040,512 | 161,286 | 532 |
+| Air versus water in either direction | 98,272 | 12 |
+| Different stored biomes out of 235,008 | 0 | 0 |
+| Columns with the same top non-air Y out of 39,168 | 36,572 | 39,148 |
+
+Grass and dirt account for 441 of the remaining differences. Fluid,
+vegetation and snow changes also remain. These are independently played
+saves. The experiment does not establish identical generation or safe
+migration. Previously created saves retain their original embedded settings.
 
 ## Survival observations
 
-Each default-preset test used a fresh save with commands enabled for the
-death check. At both observations health was 20, the player was on the
-ground and both body blocks were air.
+Each test used a fresh default-preset save, with commands enabled for
+a death and respawn check. The controller sampled the player after 25
+ticks. All observations showed 20 health. In the two underwater cases
+the stored world spawn was (8, 64, 8). The player had already descended
+to Y 60 when sampled.
 
-| Seed | First block position | Respawn | Observation |
+| Seed | First observation | Respawn | Footing |
 | --- | --- | --- | --- |
-| 77 | −4, 61, 12 | 4, 60, 12 | Grass |
-| 8675309 | 0, 79, 7 | −9, 83, −10 | Birch leaves |
-| −9223372036854775767 | 53, 32, −34 | 49, 63, −23 | Cave beside waterfalls, then higher ground |
+| 77 | 8, 60, 8 | 8, 60, 8 | In water both times |
+| 8675309 | 0, 79, 7 | 1, 79, 7 | Standing on birch leaves |
+| −9223372036854775767 | 8, 60, 8 | 8, 60, 8 | In water both times |
 
-One return to the title screen exceeded the controller's 90-second timeout.
-The client subsequently listed all six saves, exited normally and all six
-generation files were readable. Concurrent builds make these timings
-unsuitable for a performance claim. The stock search still begins near the
-origin. See the [legacy center](configured-spawn.md) and [remaining release
-checks](sdk-roadmap.md).
+All six generation files were readable after the client exited normally.
+The stock search starts near the origin. Follow the
+[preset spawn center](https://github.com/horizon-rust/horizon/pull/21925)
+for the separate search change and the [roadmap](sdk-roadmap.md) for
+the remaining release checks.
