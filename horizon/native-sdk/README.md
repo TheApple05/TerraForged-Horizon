@@ -11,8 +11,12 @@ The SDK route starts with the bundled TerraForged kernel. A datapack density nod
 An optional `"preset"` object applies validated settings to that node's terrain
 sampler. Its keys are the configuration pointers supported by the legacy editor.
 For example, `"preset":{"/world/continent/continentScale":750}` sets the continent
-scale to 750. Omitted settings use the bundled preset. Nodes with the same settings
-share a sampler, and nodes with different settings can coexist for the same seed.
+scale to 750. Omitted settings use the bundled preset.
+
+TerraForged uses the low 32 bits of the seed for its terrain kernel. Nodes
+with matching settings and kernel seed share a sampler. Opening another
+world keeps the earlier cache alive until its last user finishes. Worlds
+that use different settings have separate caches even with the same seed.
 
 Verify the source against a clean checkout of Horizon `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`.
 Fetch the checkout's locked Cargo dependencies before running the offline check.

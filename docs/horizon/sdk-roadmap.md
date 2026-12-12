@@ -9,7 +9,8 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 The [stock client check](sdk-stock-check.md) covers the editor and
 Re-Create. The stock preview still starts some players underwater. The
-separate Classic branch tests a continent-centered spawn search.
+separate [Classic development branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
+tests a continent-centered spawn search and a fallback for centers at sea.
 
 | Milestone | Playable result | Evidence needed to advance |
 | --- | --- | --- |
@@ -23,7 +24,9 @@ separate Classic branch tests a continent-centered spawn search.
 
 The [stock build](https://github.com/TheApple05/TerraForged-Horizon/blob/codex/stock-nightly-density/horizon/native-sdk/README.md) uses only published APIs.
 Its terrain settings belong to each Overworld's density nodes. Test it after
-each Nightly change before advancing the pin. Keep comparison inputs fixed so
+each Nightly change before advancing the pin. Switch seeds after a long
+trip without restarting the client. A structure search can outlive a world
+and still need its terrain cache. Keep comparison inputs fixed so
 a change in Horizon's own terrain is distinguishable from a mod regression.
 
 The [Classic integration branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
