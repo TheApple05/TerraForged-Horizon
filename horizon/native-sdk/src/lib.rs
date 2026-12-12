@@ -15,9 +15,11 @@ use terraforged_native_adapter::{
     spawn,
 };
 use terraforged_native_core::{
+    cell::Cell,
     classic_biomes,
     density_primitives::{CellField, clamp_to_nearest_unit},
-    graph::Noise,
+    graph::{GraphError, Noise},
+    heightmap::Heightmap,
     kernel_sampler::{KernelSampler, SamplerOptions},
     preset::KernelPreset,
 };
@@ -143,9 +145,62 @@ impl PresetSpawnCenter for SpawnCenter {
         )]);
         let (settings, _) = customize::read_overrides(&mut dimensions)?;
         let terrain = self.0.terrain(Some(&Value::Object(settings))).ok()?;
-        // spawnType is fixed in both presets. Continent geometry is per world.
-        spawn::search_center(&self.0.defaults, terrain.sampler(seed).heightmap()).ok()
+        let sampler = terrain.sampler(seed);
+        let map = sampler.heightmap();
+        // Both presets fix spawnType. The continent geometry belongs to this world.
+        let center = spawn::search_center(&self.0.defaults, map).ok()?;
+        let world = &terrain.preset.world;
+        if world.properties.spawn_type != "CONTINENT_CENTER" {
+            return Some(center);
+        }
+        land_search_center(map, world.continent.continent_scale, center).ok()
     }
+}
+
+// A skipped continent reports (0, 0). A warped center can also be in the
+// ocean. Preserve the configured center if its search area looks usable.
+// Only Horizon sees the final blocks and can check clearance and fluids.
+fn land_search_center(
+    map: &Heightmap,
+    scale: i32,
+    center: [i32; 2],
+) -> Result<[i32; 2], GraphError> {
+    let near_land = |[x, z]: [i32; 2]| -> Result<bool, GraphError> {
+        // Probe within the host's five-chunk radius without generating tiles.
+        for (dx, dz) in [(0, 0), (64, 0), (-64, 0), (0, 64), (0, -64)] {
+            let mut cell = Cell::default();
+            map.apply_terrain(&mut cell, x as f32 + dx as f32, z as f32 + dz as f32)?;
+            if cell.height >= map.levels.ground(1) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    if near_land(center)? {
+        return Ok(center);
+    }
+
+    // Sample one tectonic cell width in each direction. Several probes
+    // can resolve to the same continent. Prefer the nearest to world origin.
+    let mut candidates = std::collections::BTreeSet::new();
+    for dz in -4..=4 {
+        for dx in -4..=4 {
+            let (x, z) = map
+                .continent
+                .nearest_center((dx * scale) as f32, (dz * scale) as f32)?;
+            let distance = u64::from(x.unsigned_abs()).pow(2) + u64::from(z.unsigned_abs()).pow(2);
+            candidates.insert((distance, [x, z]));
+        }
+    }
+    for (_, candidate @ [x, z]) in candidates {
+        if candidate != center
+            && map.continent.edge_value(x as f32, z as f32)? >= map.control_points.inland
+            && near_land(candidate)?
+        {
+            return Ok(candidate);
+        }
+    }
+    Ok(center)
 }
 
 const CLASSIC_VARIANTS: &str = "/miscellaneous/classicBiomeVariants";
@@ -475,11 +530,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn spawn_follows_the_java_center_and_each_worlds_saved_continents() {
-        use mod_api::{Compound, Tag};
-
-        let provider = SpawnCenter(Arc::new(TerrainCatalog::bundled().unwrap()));
+    fn spawn_stem(a: i64, b: i64) -> mod_api::Compound {
+        use mod_api::Tag;
         let cell = |scale| {
             Tag::compound([
                 ("type", Tag::String("terraforged:cell".into())),
@@ -489,14 +541,16 @@ mod tests {
                 ),
             ])
         };
-        let stem = |a, b| {
-            Compound::from([(
-                "generator".into(),
-                Tag::compound([("settings", Tag::List(vec![cell(a), cell(b)]))]),
-            )])
-        };
-        // Reference columns from tests/fixtures/native-spawn-v1/values.tsv.
-        let bundled = stem(3000, 3000);
+        mod_api::Compound::from([(
+            "generator".into(),
+            Tag::compound([("settings", Tag::List(vec![cell(a), cell(b)]))]),
+        )])
+    }
+
+    #[test]
+    fn spawn_follows_the_java_center_and_each_worlds_saved_continents() {
+        let provider = SpawnCenter(Arc::new(TerrainCatalog::bundled().unwrap()));
+        let bundled = spawn_stem(3000, 3000);
         for (seed, center) in [
             (0, [2511, 1777]),
             (1, [-6438, 1692]),
@@ -506,12 +560,31 @@ mod tests {
         ] {
             assert_eq!(provider.center(seed, &bundled), Some(center));
         }
-        let edited = provider.center(8675309, &stem(5300, 5300)).unwrap();
-        assert_ne!(edited, [2298, -6656]);
+        let edited = provider.center(8675309, &spawn_stem(5300, 5300)).unwrap();
+        assert_eq!(edited, [4060, -11758]);
         assert_eq!(provider.center(8675309, &bundled), Some([2298, -6656]));
-        assert_eq!(provider.center(8675309, &stem(5300, 3000)), None);
-        assert_eq!(provider.center(8675309, &stem(-1, -1)), None);
-        assert_eq!(provider.center(8675309, &Compound::new()), None);
+        assert_eq!(provider.center(8675309, &spawn_stem(5300, 3000)), None);
+        assert_eq!(provider.center(8675309, &spawn_stem(-1, -1)), None);
+        assert_eq!(provider.center(8675309, &mod_api::Compound::new()), None);
+    }
+
+    #[test]
+    fn skipped_continents_use_nearby_land_at_the_saved_scale() {
+        let catalog = Arc::new(TerrainCatalog::bundled().unwrap());
+        let provider = SpawnCenter(catalog.clone());
+        let seed = i64::MIN + 41;
+        let sampler = catalog.bundled.sampler(seed);
+        // Java returns the empty cell's coordinates when it skips the
+        // continent at the origin. Keep that reference calculation intact.
+        assert_eq!(
+            spawn::search_center(&catalog.defaults, sampler.heightmap()).unwrap(),
+            [0, 0]
+        );
+        for (scale, expected) in [(3000, [6590, 5810]), (5300, [11643, 10265])] {
+            let stem = spawn_stem(scale, scale);
+            assert_eq!(provider.center(seed, &stem), Some(expected));
+            assert_eq!(provider.center(41, &stem), Some(expected));
+        }
     }
 
     #[test]
