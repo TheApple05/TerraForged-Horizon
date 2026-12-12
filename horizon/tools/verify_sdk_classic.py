@@ -32,7 +32,11 @@ def settings(reader, save: Path) -> dict:
     dimensions = data["dimensions"]
     generator = dimensions["minecraft:overworld"]["generator"]
     source = generator["biome_source"]
-    if source["type"] != "terraforged:classic" or source["config"] != {}:
+    if generator["type"] != "minecraft:noise" or source != {
+        "type": "terraforged:classic",
+        "config": {},
+        "base": {"type": "minecraft:multi_noise", "preset": "minecraft:overworld"},
+    }:
         raise ValueError("Expected the fixed Classic mapper with the bundled preset")
     terrain = generator["settings"]
     aquifers = terrain["aquifers"]
