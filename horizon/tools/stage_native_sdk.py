@@ -1,4 +1,4 @@
-"""Stage the experimental mapper and native features against a verified Horizon checkout."""
+"""Stage editable terrain and fixed Classic worlds against the verified Horizon checkout."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ from check_native_sdk import ROOT, checked_revision
 from stage_classic_datapack import generated_files
 
 MIXINS_REVISION = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
-VERSION = "0.2.0-classic.dev1"
+VERSION = "0.2.0-classic.dev2"
 
 
-def classic_files(resources: Path, preset: dict) -> dict[Path, object]:
+def classic_files(resources: Path, preset: dict, *, zero_geology: bool = False) -> dict[Path, object]:
     files = generated_files(resources)
     files.pop(Path("required-native-features.json"))
     # Keep the original feature resource ids. The registered types belong to
@@ -27,6 +27,15 @@ def classic_files(resources: Path, preset: dict) -> dict[Path, object]:
             if kind not in {"reterraforged:classic_pillar", "reterraforged:swamp_surface"}:
                 raise ValueError(f"Unregistered classic feature type {kind}")
             value["type"] = "terraforged:" + kind.split(":", 1)[1]
+    if zero_geology:
+        # Preserve every configured feature, biome and placement step index.
+        # Only suppress the three invocations measured by verify_sdk_classic.
+        placed = Path("data/reterraforged/worldgen/placed_feature")
+        for name in ("bryce_surface", "stone_forest_surface", "classic_marsh_surface"):
+            feature = files[placed / f"{name}.json"]
+            if feature["feature"] != f"reterraforged:{name}":
+                raise ValueError(f"Unexpected configured feature in {name}")
+            feature["placement"] = [{"type": "minecraft:count", "count": 0}]
     classic = copy.deepcopy(preset)
     overworld = classic["dimensions"]["minecraft:overworld"]["generator"]
     overworld["biome_source"] = {
@@ -36,7 +45,9 @@ def classic_files(resources: Path, preset: dict) -> dict[Path, object]:
     return files
 
 
-def stage(output: Path, horizon: Path, resources: Path | None = None) -> None:
+def stage(output: Path, horizon: Path, resources: Path | None = None, *, zero_geology: bool = False) -> None:
+    if zero_geology and resources is None:
+        raise ValueError("The geology control needs --resources to stage both presets")
     revision = checked_revision(horizon)
     root = ROOT / "horizon"
     preset = None
@@ -70,6 +81,7 @@ def stage(output: Path, horizon: Path, resources: Path | None = None) -> None:
         ("noise_registry", "noise_registry"),
         ("preset", "preset_input"),
         ("preset_editor", "preset_editor"),
+        ("spawn", "spawn"),
     ):
         text = (root / f"native-adapter/src/{name}.rs").read_text(encoding="utf-8")
         text = text.replace("terraforged_native_core::", "crate::").replace("serde_json::", "mod_api::serde_json::")
@@ -96,7 +108,7 @@ def stage(output: Path, horizon: Path, resources: Path | None = None) -> None:
     lib = source / "lib.rs"
     text = lib.read_text(encoding="utf-8").replace("#![forbid(unsafe_code)]", "#![deny(unsafe_code)]")
     lib.write_text(
-        text + "\nmod noise_registry;\nmod preset_input;\npub mod preset_editor;\nmod sdk;\npub use sdk::hooks;\n",
+        text + "\nmod noise_registry;\nmod preset_input;\npub mod preset_editor;\nmod spawn;\nmod sdk;\npub use sdk::hooks;\n",
         encoding="utf-8",
     )
     for original, name in ((root / "LICENSE", "LICENSE"), (ROOT / "licenses/ReTerraForged-MIT.txt", "LICENSE-RETERRAFORGED"),
@@ -114,7 +126,7 @@ horizon-mod-api = {{ path = ".horizon/sdk/api/crates/horizon-mod-api" }}
     (output / "horizon-mod.toml").write_text(f"""id = "terraforged"
 name = "TerraForged for Horizon"
 version = "{VERSION}"
-description = "TerraForged and TerraForged Classic for Horizon with native biome and feature APIs."
+description = "Editable TerraForged terrain and fixed Classic worlds with native spawn search."
 authors = ["TerraForged Revival contributors"]
 api = "0.2"
 side = "both"
@@ -128,7 +140,7 @@ mixins = "{MIXINS_REVISION}"
 """, encoding="utf-8")
     if preset is not None:
         files = {
-            **classic_files(resources, preset),
+            **classic_files(resources, preset, zero_geology=zero_geology),
             Path("data/terraforged/worldgen/world_preset/default.json"): preset,
             Path("data/minecraft/tags/worldgen/world_preset/normal.json"): {
                 "values": ["terraforged:default", "terraforged:classic"],
@@ -144,14 +156,16 @@ mixins = "{MIXINS_REVISION}"
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--horizon", required=True, type=Path, help="Clean Horizon checkout with both APIs")
+    parser.add_argument("--horizon", required=True, type=Path, help="Clean Horizon checkout with all three APIs")
     parser.add_argument("--resources", type=Path, help="Prepared Horizon 26.3 resources, to include both world presets")
+    parser.add_argument("--zero-geology", action="store_true", help="Test control only. Suppress pillars and marsh placement")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
         parser.error("Choose a fresh output directory")
     try:
-        stage(output, args.horizon.resolve(), args.resources.resolve() if args.resources is not None else None)
+        resources = args.resources.resolve() if args.resources is not None else None
+        stage(output, args.horizon.resolve(), resources, zero_geology=args.zero_geology)
     except ValueError as error:
         parser.error(str(error))
     print(output)

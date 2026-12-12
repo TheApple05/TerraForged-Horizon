@@ -1,4 +1,4 @@
-"""Compile and exercise TerraForged density nodes against the pinned public Horizon SDK."""
+"""Test TerraForged terrain, biomes and spawn against the pinned Horizon integration tree."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# The two upstream branches can be merged locally. Git assigns a new commit id
+# The three upstream branches can be merged locally. Git assigns a new commit id
 # to each merge, so verify the resulting source tree and pin the local commit.
-HORIZON_TREE = "f35a9468786b2fe8c8b81d3ae60f2cc476fea4c8"
+HORIZON_TREE = "eff4fb5c83f69a44009dea80ebb3ae6c8e15dcef"
 
 
 def checked_revision(horizon: Path) -> str:

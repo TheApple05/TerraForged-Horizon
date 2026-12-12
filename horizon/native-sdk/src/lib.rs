@@ -3,15 +3,16 @@ use std::sync::{Arc, Mutex, Weak};
 
 use mod_api::{
     BiomeMapper, BiomeMapperType, ClientHost, DensityFunction, DensityFunctionType, Flow, Hooks,
-    RegisterPresetEditorsEvent, Registrar, RegistrationContext, ScreenClosingEvent,
-    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent,
-    ScreenMouseDraggedPreEvent, ScreenRenderPostEvent,
+    PresetSpawnCenter, RegisterPresetEditorsEvent, Registrar, RegistrationContext,
+    ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
+    ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent, ScreenRenderPostEvent,
 };
 use serde_json::Value;
 use terraforged_native_adapter::{
     noise_registry::NoiseRegistry,
     preset::CellPresetInput,
     preset_editor::{self, apply_overrides},
+    spawn,
 };
 use terraforged_native_core::{
     classic_biomes,
@@ -130,6 +131,22 @@ impl TerrainCatalog {
 }
 
 struct DensityType(Arc<TerrainCatalog>);
+
+struct SpawnCenter(Arc<TerrainCatalog>);
+
+impl PresetSpawnCenter for SpawnCenter {
+    fn center(&self, seed: i64, overworld: &mod_api::Compound) -> Option<[i32; 2]> {
+        // The editor checks that every cell (and the Classic mapper) agrees.
+        let mut dimensions = mod_api::Compound::from([(
+            "minecraft:overworld".into(),
+            mod_api::Tag::Compound(overworld.clone()),
+        )]);
+        let (settings, _) = customize::read_overrides(&mut dimensions)?;
+        let terrain = self.0.terrain(Some(&Value::Object(settings))).ok()?;
+        // spawnType is fixed in both presets. Continent geometry is per world.
+        spawn::search_center(&self.0.defaults, terrain.sampler(seed).heightmap()).ok()
+    }
+}
 
 const CLASSIC_VARIANTS: &str = "/miscellaneous/classicBiomeVariants";
 
@@ -293,6 +310,9 @@ impl Hooks for TerraForged {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let terrain = Arc::new(TerrainCatalog::bundled().expect("bundled TerraForged inputs"));
         features::register(registrar, terrain.bundled.clone(), self.ground.clone());
+        for preset in ["default", "classic"] {
+            registrar.register_preset_spawn_center(preset, SpawnCenter(terrain.clone()));
+        }
         registrar.register_density_function_type("cell", DensityType(terrain.clone()));
         registrar.register_biome_mapper_type("classic", ClassicMapperType(terrain));
     }
@@ -453,6 +473,45 @@ mod tests {
             default.sample(point, seed).to_bits(),
             custom.sample(point, seed).to_bits()
         );
+    }
+
+    #[test]
+    fn spawn_follows_the_java_center_and_each_worlds_saved_continents() {
+        use mod_api::{Compound, Tag};
+
+        let provider = SpawnCenter(Arc::new(TerrainCatalog::bundled().unwrap()));
+        let cell = |scale| {
+            Tag::compound([
+                ("type", Tag::String("terraforged:cell".into())),
+                (
+                    "preset",
+                    Tag::compound([("/world/continent/continentScale", Tag::Long(scale))]),
+                ),
+            ])
+        };
+        let stem = |a, b| {
+            Compound::from([(
+                "generator".into(),
+                Tag::compound([("settings", Tag::List(vec![cell(a), cell(b)]))]),
+            )])
+        };
+        // Reference columns from tests/fixtures/native-spawn-v1/values.tsv.
+        let bundled = stem(3000, 3000);
+        for (seed, center) in [
+            (0, [2511, 1777]),
+            (1, [-6438, 1692]),
+            (-1, [2297, -6410]),
+            (8675309, [2298, -6656]),
+            (4294967297, [-6438, 1692]),
+        ] {
+            assert_eq!(provider.center(seed, &bundled), Some(center));
+        }
+        let edited = provider.center(8675309, &stem(5300, 5300)).unwrap();
+        assert_ne!(edited, [2298, -6656]);
+        assert_eq!(provider.center(8675309, &bundled), Some([2298, -6656]));
+        assert_eq!(provider.center(8675309, &stem(5300, 3000)), None);
+        assert_eq!(provider.center(8675309, &stem(-1, -1)), None);
+        assert_eq!(provider.center(8675309, &Compound::new()), None);
     }
 
     #[test]

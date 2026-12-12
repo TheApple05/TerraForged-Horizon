@@ -506,7 +506,7 @@ fn visit_targets(
     Some(false)
 }
 
-fn read_overrides(dimensions: &mut Compound) -> Option<(Map<String, Value>, bool)> {
+pub(super) fn read_overrides(dimensions: &mut Compound) -> Option<(Map<String, Value>, bool)> {
     let mut active = None;
     let classic = visit_targets(dimensions, |node, key| {
         let overrides = match node.get(&key.into()) {
