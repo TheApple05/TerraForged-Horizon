@@ -1,19 +1,43 @@
-"""Assemble the TerraForged density adapter as a source project for the stock SDK."""
+"""Stage the experimental mapper and native features against a verified Horizon checkout."""
 
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 import shutil
 import subprocess
 
-from check_native_sdk import HORIZON_REVISION, ROOT
+from check_native_sdk import ROOT, checked_revision
+from stage_classic_datapack import generated_files
 
 MIXINS_REVISION = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+VERSION = "0.2.0-classic.dev1"
 
 
-def stage(output: Path, resources: Path | None = None) -> None:
+def classic_files(resources: Path, preset: dict) -> dict[Path, object]:
+    files = generated_files(resources)
+    files.pop(Path("required-native-features.json"))
+    # Keep the original feature resource ids. The registered types belong to
+    # the TerraForged mod, as required by the native SDK.
+    for path, value in files.items():
+        if path.parent == Path("data/reterraforged/worldgen/feature"):
+            kind = value["type"]
+            if kind not in {"reterraforged:classic_pillar", "reterraforged:swamp_surface"}:
+                raise ValueError(f"Unregistered classic feature type {kind}")
+            value["type"] = "terraforged:" + kind.split(":", 1)[1]
+    classic = copy.deepcopy(preset)
+    overworld = classic["dimensions"]["minecraft:overworld"]["generator"]
+    overworld["biome_source"] = {
+        "type": "terraforged:classic", "base": overworld["biome_source"], "config": {},
+    }
+    files[Path("data/terraforged/worldgen/world_preset/classic.json")] = classic
+    return files
+
+
+def stage(output: Path, horizon: Path, resources: Path | None = None) -> None:
+    revision = checked_revision(horizon)
     root = ROOT / "horizon"
     preset = None
     if resources is not None:
@@ -64,6 +88,10 @@ def stage(output: Path, resources: Path | None = None) -> None:
         sdk = sdk.replace(f'include_str!("../../tests/fixtures/kernel-v1/{name}.json")', f'include!("data/{name}.rs")')
     (source / "sdk.rs").write_text(sdk, encoding="utf-8")
     shutil.copyfile(root / "native-sdk/src/customize.rs", source / "customize.rs")
+    features = (root / "native-sdk/src/features.rs").read_text(encoding="utf-8")
+    (source / "features.rs").write_text(
+        features.replace("use terraforged_native_core::", "use crate::"), encoding="utf-8"
+    )
 
     lib = source / "lib.rs"
     text = lib.read_text(encoding="utf-8").replace("#![forbid(unsafe_code)]", "#![deny(unsafe_code)]")
@@ -74,34 +102,36 @@ def stage(output: Path, resources: Path | None = None) -> None:
     for original, name in ((root / "LICENSE", "LICENSE"), (ROOT / "licenses/ReTerraForged-MIT.txt", "LICENSE-RETERRAFORGED"),
                            (ROOT / "licenses/TerraForged-MIT.txt", "LICENSE-TERRAFORGED")):
         shutil.copyfile(original, output / name)
-    (output / "Cargo.toml").write_text("""[package]
+    (output / "Cargo.toml").write_text(f"""[package]
 name = "mod-terraforged"
-version = "0.1.1"
+version = "{VERSION}"
 edition = "2024"
 publish = false
 
 [dependencies]
-horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+horizon-mod-api = {{ path = ".horizon/sdk/api/crates/horizon-mod-api" }}
 """, encoding="utf-8")
     (output / "horizon-mod.toml").write_text(f"""id = "terraforged"
 name = "TerraForged for Horizon"
-version = "0.1.1-sdk.dev1"
-description = "TerraForged terrain for the native Horizon SDK."
+version = "{VERSION}"
+description = "TerraForged and TerraForged Classic for Horizon with native biome and feature APIs."
 authors = ["TerraForged Revival contributors"]
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
+namespaces = ["reterraforged"]
 
 [native]
 game = "26.3"
-horizon = "{HORIZON_REVISION}"
+horizon = "{revision}"
 mixins = "{MIXINS_REVISION}"
 """, encoding="utf-8")
     if preset is not None:
         files = {
-            "data/terraforged/worldgen/world_preset/default.json": preset,
-            "data/minecraft/tags/worldgen/world_preset/normal.json": {
-                "values": ["terraforged:default"],
+            **classic_files(resources, preset),
+            Path("data/terraforged/worldgen/world_preset/default.json"): preset,
+            Path("data/minecraft/tags/worldgen/world_preset/normal.json"): {
+                "values": ["terraforged:default", "terraforged:classic"],
             },
         }
         for relative, data in files.items():
@@ -114,12 +144,16 @@ mixins = "{MIXINS_REVISION}"
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--resources", type=Path, help="Prepared Horizon 26.3 resources, to include the default preset")
+    parser.add_argument("--horizon", required=True, type=Path, help="Clean Horizon checkout with both APIs")
+    parser.add_argument("--resources", type=Path, help="Prepared Horizon 26.3 resources, to include both world presets")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
         parser.error("Choose a fresh output directory")
-    stage(output, args.resources.resolve() if args.resources is not None else None)
+    try:
+        stage(output, args.horizon.resolve(), args.resources.resolve() if args.resources is not None else None)
+    except ValueError as error:
+        parser.error(str(error))
     print(output)
     return 0
 

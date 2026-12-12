@@ -63,7 +63,7 @@ def resource_path(kind: str, identifier: str) -> Path:
     return Path("data", namespace, kind, f"{path}.json")
 
 
-def stage(resources: Path, output: Path) -> None:
+def generated_files(resources: Path) -> dict[Path, object]:
     data = derive(resources)
     resources_by_path = {
         resource_path(kind, identifier): json.loads(text)
@@ -78,7 +78,11 @@ def stage(resources: Path, output: Path) -> None:
         path = resource_path("tags/worldgen/biome", identifier)
         resources_by_path[path] = {"replace": False, "values": values}
     resources_by_path[Path("required-native-features.json")] = data["required_custom_algorithms"]
+    return resources_by_path
 
+
+def stage(resources: Path, output: Path) -> None:
+    resources_by_path = generated_files(resources)
     output.mkdir(parents=True, exist_ok=False)
     for relative, value in resources_by_path.items():
         path = output / relative

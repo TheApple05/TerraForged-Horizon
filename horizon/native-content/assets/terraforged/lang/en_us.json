@@ -1,5 +1,6 @@
 {
   "generator.terraforged.default": "TerraForged",
+  "generator.terraforged.classic": "TerraForged Classic",
   "terraforged.customize.title": "TerraForged settings",
   "terraforged.customize.previous": "<",
   "terraforged.customize.next": ">",

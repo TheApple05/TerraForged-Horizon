@@ -26,6 +26,8 @@ const NOISES: &str = include_str!("../../tests/fixtures/kernel-v1/noise-registry
 
 #[path = "customize.rs"]
 mod customize;
+#[path = "features.rs"]
+mod features;
 
 struct Terrain {
     preset: KernelPreset,
@@ -283,14 +285,24 @@ impl DensityFunction for CellDensity {
 #[derive(Default)]
 struct TerraForged {
     customize: customize::Customize,
+    ground: features::Ground,
 }
 
 #[mod_api::horizon_mod]
 impl Hooks for TerraForged {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let terrain = Arc::new(TerrainCatalog::bundled().expect("bundled TerraForged inputs"));
+        features::register(registrar, terrain.bundled.clone(), self.ground.clone());
         registrar.register_density_function_type("cell", DensityType(terrain.clone()));
         registrar.register_biome_mapper_type("classic", ClassicMapperType(terrain));
+    }
+
+    fn server_about_to_start(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _: &mut mod_api::ServerAboutToStartEvent,
+    ) {
+        self.ground.resolve(host);
     }
 
     fn register_preset_editors(

@@ -9,7 +9,21 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-HORIZON_REVISION = "14ce823cbe89808f4ee0cf5f013b438636e21c57"
+# The two upstream branches can be merged locally. Git assigns a new commit id
+# to each merge, so verify the resulting source tree and pin the local commit.
+HORIZON_TREE = "f35a9468786b2fe8c8b81d3ae60f2cc476fea4c8"
+
+
+def checked_revision(horizon: Path) -> str:
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", "-C", str(horizon), *args], text=True).strip()
+
+    head = git("rev-parse", "HEAD")
+    if git("rev-parse", head + "^{tree}") != HORIZON_TREE:
+        raise ValueError(f"Build the documented Horizon merge with tree {HORIZON_TREE} first")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("Use a Horizon checkout with clean tracked files")
+    return head
 
 
 def main() -> int:
@@ -21,11 +35,10 @@ def main() -> int:
     output = args.output.resolve()
     if output.exists():
         parser.error("Choose a fresh output directory")
-    head = subprocess.check_output(["git", "-C", str(horizon), "rev-parse", "HEAD"], text=True).strip()
-    if head != HORIZON_REVISION:
-        parser.error(f"Check out Horizon {HORIZON_REVISION} first")
-    if subprocess.check_output(["git", "-C", str(horizon), "status", "--porcelain", "--untracked-files=no"], text=True):
-        parser.error("Use a Horizon checkout with clean tracked files")
+    try:
+        checked_revision(horizon)
+    except ValueError as error:
+        parser.error(str(error))
 
     def toml_path(path: Path) -> str:
         return json.dumps(path.as_posix(), ensure_ascii=False)
