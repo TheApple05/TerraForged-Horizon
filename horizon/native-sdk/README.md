@@ -9,13 +9,13 @@ For example, `"preset":{"/world/continent/continentScale":750}` sets the contine
 scale to 750. Omitted settings use the bundled preset. Nodes with the same settings
 share a sampler, and nodes with different settings can coexist for the same seed.
 
-Verify the source against a clean checkout of Horizon `f1bb66f353cf67f2aa4665293fc75c8d91186fc7`.
+Verify the source against a clean checkout of Horizon `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`.
 Fetch the checkout's locked Cargo dependencies before running the offline check.
 
 ```sh
 python horizon/tools/check_native_sdk.py --horizon /path/to/horizon --output build/qa/sdk-check
 python horizon/tools/stage_native_sdk.py --resources /path/to/prepared/26.3 --output build/qa/sdk-mods/terraforged
-horizon-launcher native-build build/qa/sdk-mods --version nightly-2026-11-22-f1bb66f --trust-native-code
+horizon-launcher native-build build/qa/sdk-mods --version nightly-2026-12-06-11cd443 --trust-native-code
 ```
 
 `--resources` uses the local prepared 26.3 worldgen registries to add **TerraForged**
@@ -24,10 +24,23 @@ noise settings. Vanilla dimensions, biomes, and unaffected density functions
 remain shared. Omit `--resources` for a source project containing only the density
 adapter.
 
-The **Customize** editor writes settings into the new world's Overworld
-density nodes. Use Horizon's **Done** to commit or **Cancel** to discard them.
-The stock Nightly used here predates the upstream fix for restoring custom
-preset identity in Re-Create. [Horizon Re-Create fix](https://github.com/horizon-rust/horizon/pull/20244)
+The staged folder includes settings derived from the local game installation.
+Keep it local. Run `native-build` in a dedicated test instance and trust only
+source you have reviewed. Loading this build selects it for that instance.
+The folder argument is the **parent of the flat mod project**. It does not
+scan for HMOD archives. For an already installed native HMOD, use the
+instance's installed mod list by omitting the folder argument.
+
+The launcher can build this revision even when the separate signed SDK
+download for `cargo horizon-mod build` is unavailable. An exact-build HMOD
+without a compatibility table stays pinned to this Nightly. Do not change
+the pin to work around a missing download.
+
+On the World tab, select **TerraForged** and open **Customize**. The editor
+stores changes in the new world's Overworld density nodes. **Done** applies
+the draft, **Cancel** discards it and **Reset** clears the overrides in the
+draft. This Nightly includes the [Re-Create fix](https://github.com/horizon-rust/horizon/pull/20244)
+for restoring a custom preset's identity.
 
 This preset is a development checkpoint for the default terrain. The legacy
 continent-centered spawn, configurable biome selection, and classic pillar and

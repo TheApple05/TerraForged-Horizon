@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-HORIZON_REVISION = "f1bb66f353cf67f2aa4665293fc75c8d91186fc7"
+HORIZON_REVISION = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
 
 
 def main() -> int:
