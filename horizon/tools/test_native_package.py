@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+import stage_native_sdk
 import verify_native_package
 
 
@@ -61,6 +62,42 @@ class NativePackageTargetTest(unittest.TestCase):
             receipt = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(receipt["status"], "passed-native-package-readers")
             self.assertFalse(other_target.exists())
+
+
+class SdkArchiveTest(unittest.TestCase):
+    def test_only_unmodified_staged_contents_reach_a_fresh_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            stage = root / "terraforged"
+            (stage / "src").mkdir(parents=True)
+            files = {"src/lib.rs": b"fn main() {}\n", "LICENSE": b"notice\n"}
+            for name, data in files.items():
+                (stage / name).write_bytes(data)
+            archive = root / "terraforged.hmod"
+
+            def pack(entries):
+                result = io.BytesIO()
+                with zipfile.ZipFile(result, "w") as bundle:
+                    for name, data in entries.items():
+                        bundle.writestr(name, data)
+                return result.getvalue()
+
+            for invalid in (
+                {"src/lib.rs": files["src/lib.rs"]},
+                {**files, "src/lib.rs": b"changed"},
+                {**files, "extra": b"unexpected"},
+            ):
+                with self.assertRaises(ValueError):
+                    stage_native_sdk.write_archive(stage, archive, pack(invalid))
+                self.assertFalse(archive.exists())
+
+            contents = pack(files)
+            stage_native_sdk.write_archive(stage, archive, contents)
+            self.assertEqual(archive.read_bytes(), contents)
+            archive.write_bytes(b"other build")
+            with self.assertRaises(FileExistsError):
+                stage_native_sdk.write_archive(stage, archive, contents)
+            self.assertEqual(archive.read_bytes(), b"other build")
 
 
 if __name__ == "__main__":
