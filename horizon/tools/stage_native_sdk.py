@@ -85,7 +85,7 @@ horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 """, encoding="utf-8")
     (output / "horizon-mod.toml").write_text(f"""id = "terraforged"
 name = "TerraForged for Horizon"
-version = "0.1.1-sdk.dev1"
+version = "0.1.1-sdk.dev2"
 description = "TerraForged terrain for the native Horizon SDK."
 authors = ["TerraForged Revival contributors"]
 api = "0.2"

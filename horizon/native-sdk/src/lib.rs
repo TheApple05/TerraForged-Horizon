@@ -1,4 +1,5 @@
 //! TerraForged terrain nodes for Horizon's public native mod SDK.
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use mod_api::{
@@ -30,7 +31,7 @@ struct Terrain {
     preset: KernelPreset,
     ground: Noise,
     edge: Noise,
-    active: Mutex<Option<(i32, Arc<KernelSampler>)>>,
+    samplers: Mutex<HashMap<i32, Weak<KernelSampler>>>,
 }
 
 impl Terrain {
@@ -45,20 +46,50 @@ impl Terrain {
         .map_err(|err| err.to_string())
     }
 
+    /// Nodes with identical settings and seed share one tile cache. A closed
+    /// graph can still be finishing a stronghold search while another opens.
+    /// The catalog never owns the samplers past the last user of each seed.
     fn sampler(&self, seed: i64) -> Arc<KernelSampler> {
-        // The existing TerraForged kernel uses the low 32 bits of the world seed.
         let seed = seed as i32;
-        let mut active = self.active.lock().expect("TerraForged sampler lock");
-        if let Some((active_seed, sampler)) = active.as_ref()
-            && *active_seed == seed
-        {
-            return Arc::clone(sampler);
+        let mut samplers = self.samplers.lock().expect("TerraForged sampler registry");
+        if let Some(sampler) = samplers.get(&seed).and_then(Weak::upgrade) {
+            return sampler;
         }
+        samplers.retain(|_, sampler| sampler.strong_count() != 0);
         let sampler = Arc::new(
             self.build_sampler(seed)
                 .expect("validated TerraForged preset"),
         );
-        *active = Some((seed, Arc::clone(&sampler)));
+        samplers.insert(seed, Arc::downgrade(&sampler));
+        sampler
+    }
+
+    fn bind(self: Arc<Self>) -> BoundTerrain {
+        BoundTerrain {
+            shared: self,
+            active: Mutex::default(),
+        }
+    }
+}
+
+// Each decoded node keeps only its last seed alive. Looking up another
+// world's seed must not discard work still in use by this node.
+struct BoundTerrain {
+    shared: Arc<Terrain>,
+    active: Mutex<Option<(i32, Arc<KernelSampler>)>>,
+}
+
+impl BoundTerrain {
+    fn sampler(&self, seed: i64) -> Arc<KernelSampler> {
+        // The TerraForged kernel uses the low 32 bits of the world seed.
+        let mut active = self.active.lock().expect("TerraForged node sampler");
+        if let Some((active_seed, sampler)) = active.as_ref()
+            && *active_seed == seed as i32
+        {
+            return Arc::clone(sampler);
+        }
+        let sampler = self.shared.sampler(seed);
+        *active = Some((seed as i32, Arc::clone(&sampler)));
         sampler
     }
 }
@@ -78,7 +109,7 @@ impl TerrainCatalog {
             preset: input.kernel,
             ground: noise("reterraforged:terrain/ground")?,
             edge: noise("reterraforged:climate/biome_edge_shape")?,
-            active: Mutex::default(),
+            samplers: Mutex::default(),
         });
         Ok(Self {
             defaults: input.original,
@@ -115,7 +146,7 @@ impl TerrainCatalog {
                 .kernel,
             ground: self.bundled.ground.clone(),
             edge: self.bundled.edge.clone(),
-            active: Mutex::default(),
+            samplers: Mutex::default(),
         });
         // Kernel construction validates parameter relationships independently of the seed.
         terrain.build_sampler(0)?;
@@ -145,7 +176,7 @@ impl DensityFunctionType for DensityType {
             }
         };
         Ok(Arc::new(CellDensity {
-            terrain: self.0.terrain(node.get("preset"))?,
+            terrain: self.0.terrain(node.get("preset"))?.bind(),
             field,
             quantize_height,
         }))
@@ -153,7 +184,7 @@ impl DensityFunctionType for DensityType {
 }
 
 struct CellDensity {
-    terrain: Arc<Terrain>,
+    terrain: BoundTerrain,
     field: CellField,
     quantize_height: bool,
 }
@@ -176,7 +207,7 @@ impl CellDensity {
         if self.quantize_height {
             clamp_to_nearest_unit(
                 f64::from(value),
-                self.terrain.preset.world.properties.terrain_scaler(),
+                self.terrain.shared.preset.world.properties.terrain_scaler(),
             ) as f32
         } else {
             value
@@ -290,6 +321,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn overlapping_graphs_keep_their_samplers_until_the_last_owner_leaves() {
+        let catalog = Arc::new(TerrainCatalog::bundled().unwrap());
+        let decode = || {
+            DensityType(catalog.clone())
+                .decode(r#"{"field":"height"}"#)
+                .unwrap()
+        };
+        let first = decode();
+        let second = decode();
+        let same_world = decode();
+        let point = [6784, 81, 3808];
+        let height = first.sample(point, 77);
+        let original = Arc::downgrade(&catalog.bundled.sampler(77));
+        assert_eq!(height, same_world.sample(point, 77 + (1_i64 << 32)));
+        second.sample([6590, 82, 5810], i64::MIN + 41);
+        // A previous world's ring search may still be sampling on another thread.
+        let held = original.upgrade().expect("the first graph is still active");
+        assert!(Arc::ptr_eq(&held, &catalog.bundled.sampler(77)));
+        drop(held);
+        drop(first);
+        assert!(original.upgrade().is_some());
+        drop(same_world);
+        assert!(original.upgrade().is_none());
+    }
+
+    #[test]
     fn decoded_cell_matches_kernel_across_y_and_seed_switches() {
         let catalog = Arc::new(TerrainCatalog::bundled().unwrap());
         let terrain = catalog.bundled.clone();
@@ -370,7 +427,7 @@ mod tests {
         let point = [341, 100, -590];
         let seed = 42;
         let expected = CellDensity {
-            terrain: edited.clone(),
+            terrain: edited.clone().bind(),
             field: CellField::Continent,
             quantize_height: false,
         };
