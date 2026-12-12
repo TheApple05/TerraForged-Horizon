@@ -31,7 +31,11 @@ impl RouterPlan {
 
     /// Keep altered density definitions inside the saved world's settings.
     /// Vanilla references with no dependency on an override stay shared.
-    pub fn stock_router(&self, base: &BTreeMap<String, String>) -> Result<Value> {
+    pub fn apply_to_stock_settings(
+        &self,
+        base: &BTreeMap<String, String>,
+        settings: &mut Value,
+    ) -> Result<()> {
         let densities = self
             .materialize(base)?
             .into_iter()
@@ -65,10 +69,16 @@ impl RouterPlan {
                 }
             }
         }
+        // Horizon decodes the aquifer separately from the router. Both need
+        // the same world-local depth and preliminary surface definitions.
         let mut router = self.router.clone();
         let mut remaining = 32_768;
         inline_density(&mut router, &densities, &local, 0, &mut remaining)?;
-        Ok(router)
+        if let Some(aquifers) = settings.get_mut("aquifers") {
+            inline_density(aquifers, &densities, &local, 0, &mut remaining)?;
+        }
+        settings["noise_router"] = router;
+        Ok(())
     }
 }
 
@@ -375,8 +385,10 @@ mod tests {
             ]),
             aliases: vec![("terraforged:original".into(), "minecraft:overridden".into())],
         };
+        let mut settings = json!({});
+        plan.apply_to_stock_settings(&base, &mut settings).unwrap();
         assert_eq!(
-            plan.stock_router(&base).unwrap(),
+            settings["noise_router"],
             json!({
                 "final_density": {
                     "type":"minecraft:min",
@@ -394,6 +406,45 @@ mod tests {
     }
 
     #[test]
+    fn aquifers_use_the_worlds_depth_and_inherited_surface() {
+        let base = BTreeMap::from([
+            ("minecraft:overworld/depth".into(), "0.25".into()),
+            (
+                "minecraft:overworld/preliminary_surface_level".into(),
+                add(json!("minecraft:overworld/depth"), json!(0.5)).to_string(),
+            ),
+        ]);
+        let plan = RouterPlan {
+            router: json!({"depth":"minecraft:overworld/depth"}),
+            definitions: BTreeMap::from([(
+                "minecraft:overworld/depth".into(),
+                cell("height").to_string(),
+            )]),
+            aliases: Vec::new(),
+        };
+        let mut settings = json!({
+            "aquifers": {
+                "exclusion": {"type":"minecraft:sub","left":"minecraft:overworld/depth","right":0.9},
+                "surface_level": "minecraft:overworld/preliminary_surface_level",
+                "barrier": {"type":"minecraft:noise","noise":"minecraft:overworld/depth"}
+            }
+        });
+        plan.apply_to_stock_settings(&base, &mut settings).unwrap();
+        let height = json!({"type":"terraforged:cell","field":"height"});
+        assert_eq!(settings["noise_router"]["depth"], height);
+        assert_eq!(settings["aquifers"]["exclusion"]["left"], height);
+        assert_eq!(
+            settings["aquifers"]["surface_level"],
+            add(height, json!(0.5))
+        );
+        assert_eq!(
+            settings["aquifers"]["barrier"]["noise"],
+            "minecraft:overworld/depth"
+        );
+        assert_eq!(base["minecraft:overworld/depth"], "0.25");
+    }
+
+    #[test]
     fn stock_router_rejects_recursive_local_density_definitions() {
         let plan = RouterPlan {
             router: json!({"final_density":"terraforged:loop"}),
@@ -403,6 +454,9 @@ mod tests {
             )]),
             aliases: Vec::new(),
         };
-        assert!(plan.stock_router(&BTreeMap::new()).is_err());
+        assert!(
+            plan.apply_to_stock_settings(&BTreeMap::new(), &mut json!({}))
+                .is_err()
+        );
     }
 }

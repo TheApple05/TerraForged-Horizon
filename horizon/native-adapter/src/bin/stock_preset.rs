@@ -46,7 +46,7 @@ fn stock_preset(root: &Path) -> Result<Value, Box<dyn Error>> {
     {
         return Err("Expected 26.3 Overworld bounds -64..320 and sea level 63".into());
     }
-    settings["noise_router"] = planner.stock_router(&registry(root, "densities.json")?)?;
+    planner.apply_to_stock_settings(&registry(root, "densities.json")?, &mut settings)?;
     settings["spawn_target"] = Value::Array(Vec::new());
     let mut stems: Value = serde_json::from_str(STEMS)?;
     stems["dimensions"]["minecraft:overworld"]["generator"]["settings"] = settings;
