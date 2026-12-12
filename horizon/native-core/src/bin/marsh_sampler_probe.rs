@@ -6,7 +6,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         let f: Vec<_> = line.split('\t').collect();
         let result = match f[1] {
-            "info" | "positive" => continue,
+            "info" => format!(
+                "{:016x}",
+                sampler.biome_info(f[2].parse()?, f[3].parse()?).to_bits()
+            ),
+            "positive" => (sampler.biome_info(f[2].parse()?, f[3].parse()?) > 0.0).to_string(),
             "noise" => format!(
                 "{:08x}",
                 sampler.value(f[2].parse()?, f[3].parse()?).to_bits()

@@ -13,11 +13,12 @@ frozen metadata. Material noise and the private getMaterial method are invoked
 from the packaged feature. Injected-value threshold expressions follow its Java
 source; this is not an execution of the whole feature loop.
 
-[Native debug and release](../validation/horizon-native-marsh-material-sampler-v2.json)
-match all 81,934 material/noise/threshold observations. The remaining 40,898
-observations cover Minecraft's fixed biome-information noise and its sign, and
-are explicitly outside the native-core comparison. The separate host verifier
-checks those rows using the engine's double-valued primitive.
+The [initial native comparison](../validation/horizon-native-marsh-material-sampler-v2.json)
+covered 81,934 material, noise and threshold observations. The
+[expanded debug and release runs](../validation/horizon-native-marsh-material-sampler-v3.json)
+also match 40,898 observations of the fixed biome-information noise and its
+sign. Both profiles match all 122,832 records. This lets the SDK feature
+decide whether to replace water without reaching into the engine's internals.
 
 Frozen verification is standalone and requires no Java checkout or game files.
 Capturing a new reference requires the explicit `TERRAFORGED_JAVA_ROOT`, existing
@@ -26,6 +27,6 @@ uses a separate QA companion, invokes no installer, and downloads no game files.
 Captured paths and hashes from before the repository split remain historical
 evidence and are not rewritten.
 
-This qualifies numerical material selection. Exact chunk-heightmap access,
-fluid checks, biome eligibility, writes, natural placement, scenery and native
-performance/modpack compatibility remain integration work.
+This comparison covers numerical material selection and the water-surface
+test. It does not exercise chunk heightmaps, fluid checks, biome eligibility,
+block writes, natural placement, scenery or performance.

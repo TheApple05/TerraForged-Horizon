@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-independent-marsh-material-sampler",
+  "completedAtUtc": "2026-12-12T01:28:54.673540+00:00",
+  "referenceRecords": 122832,
+  "recordsPerProfile": 122832,
+  "qualifiedOperations": [
+    "noise",
+    "material",
+    "select",
+    "info",
+    "positive"
+  ],
+  "referenceMetadataSha256": "710d03d1ba1da82facdba87d0bcf28d9b9bddf69192e3969cbce33e71012fa75",
+  "nativeSourceSha256": "7b4a95e83b9aec8276d12f062d555c39342686e1c1b41c15fb5d244ecfbb5da3",
+  "probeSourceSha256": "d1436334e7e731bf20147c5670c7aaacd0ee1651167374fbc6e2f3d0e692266a",
+  "verifierSourceSha256": "252aca77d6c2a8c1ddfd8c87a4f8213b3622151359e3c253707040f3dc12e8d3",
+  "profiles": [
+    {
+      "profile": "debug",
+      "exitCode": 0,
+      "recordCount": 122832,
+      "differenceCount": 0,
+      "firstDifferences": [],
+      "executableSha256": "9a0a116df701046a820c8431532e551f5c982fa4265fb6db82808a653d9c3347",
+      "outputSha256": "825947f9a4b48e1a9287a238e37cc032741e76416bd5d23764163ce1fe9c143b",
+      "allJavaObservationsMatch": true
+    },
+    {
+      "profile": "release",
+      "exitCode": 0,
+      "recordCount": 122832,
+      "differenceCount": 0,
+      "firstDifferences": [],
+      "executableSha256": "1f3dd2481a66b284230b84a533e4d50fcd6ce444236bae7090655f2986e94ec5",
+      "outputSha256": "825947f9a4b48e1a9287a238e37cc032741e76416bd5d23764163ce1fe9c143b",
+      "allJavaObservationsMatch": true
+    }
+  ],
+  "referenceScope": "Packaged SwampSurfaceFeature material graph/private getMaterial, real Minecraft 26.2 biome-info noise, and projected Java float-vs-double material threshold comparisons. Dense negative/distant coordinates and boundary values.",
+  "scope": "Packaged material graph, threshold selection, biome-info noise and its sign at the water surface.",
+  "notCovered": [
+    "Full marsh block-placement loop",
+    "Heightmap/fluid/write semantics in actual worlds",
+    "Natural scenery, structures or performance"
+  ]
+}
