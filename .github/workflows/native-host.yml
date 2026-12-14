@@ -2,6 +2,7 @@ name: Horizon procedural density integration
 
 on:
   push:
+    branches: [main]
     paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/native-world/**', 'horizon/native-content/**', 'horizon/tests/**', 'horizon/tools/**', '.github/workflows/native-host.yml']
   pull_request:
     paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/native-world/**', 'horizon/native-content/**', 'horizon/tests/**', 'horizon/tools/**', '.github/workflows/native-host.yml']

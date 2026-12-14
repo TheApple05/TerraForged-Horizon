@@ -14,6 +14,8 @@ The exact installed candidate passed authenticated launcher Play, default surviv
 
 See [classic runtime integration](docs/horizon/classic-runtime-integration.md), [native world selection](docs/horizon/native-world-selector.md), [current-engine client evidence](docs/horizon/current-engine-client.md), and the [component overview](horizon/README.md) for the exact scope. The older finite prepared-world bridge is retained separately from procedural generation.
 
+For ongoing work, see the [0.2 native SDK plan](docs/horizon/sdk-roadmap.md) and [developer build instructions](horizon/native-sdk/README.md). Use a separate test instance and fresh saves.
+
 The [reviewed issue and recovery report](docs/horizon/issues-2026-11-07.md) records CI recovery, loading observations, incomplete acceptance gates, and retained failed attempts.
 
 The native.dev5 [carver performance update](docs/horizon/native-carver-performance.md) preserves six exact terrain snapshots and reduces median generation time for the measured batch from 5.98 to 1.85 seconds. Native.dev7's [fir-forest investigation](docs/horizon/native-fir-investigation.md) identifies tile-cache rebuilding and retains the distance-12 working set, at a default retained tile-payload cost of 75 MiB per sampler (56.25 MiB more than before). Controlled full-client performance and sustained background-ring overlap remain unqualified.

@@ -2,9 +2,10 @@ name: Horizon native noise foundation
 
 on:
   push:
-    paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/tests/**', 'horizon/tools/**', 'tests/core/reference-*', '.github/workflows/native-noise.yml']
+    branches: [main]
+    paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/native-sdk/**', 'horizon/tests/**', 'horizon/tools/**', 'tests/core/reference-*', '.github/workflows/native-noise.yml']
   pull_request:
-    paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/tests/**', 'horizon/tools/**', 'tests/core/reference-*', '.github/workflows/native-noise.yml']
+    paths: ['horizon/native-core/**', 'horizon/native-adapter/**', 'horizon/native-host/**', 'horizon/native-sdk/**', 'horizon/tests/**', 'horizon/tools/**', 'tests/core/reference-*', '.github/workflows/native-noise.yml']
   workflow_dispatch:
 
 permissions:
@@ -72,6 +73,7 @@ jobs:
           cargo fmt --manifest-path horizon/native-adapter/Cargo.toml --check
           cargo clippy --offline --locked --manifest-path horizon/native-adapter/Cargo.toml --lib --bin classic_biome_data_probe -- -D warnings
           cargo test --offline --locked --manifest-path horizon/native-adapter/Cargo.toml --lib
+          cargo test --offline --locked --manifest-path horizon/native-adapter/Cargo.toml --test preset_editor
       - name: Check actual registry and codec observations
         shell: bash
         run: |
@@ -101,3 +103,23 @@ jobs:
           path: build/qa/ci/native-*.json
           if-no-files-found: error
           retention-days: 14
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check out pinned public Horizon SDK source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TheApple05/horizon
+          ref: 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be
+          path: build/qa/horizon/sdk-source
+          persist-credentials: false
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Fetch pinned SDK dependencies
+        run: |
+          cargo fetch --locked --manifest-path build/qa/horizon/sdk-source/Cargo.toml
+          cargo fetch --locked --manifest-path horizon/native-adapter/Cargo.toml
+      - name: Check TerraForged native SDK source and tests
+        run: python horizon/tools/check_native_sdk.py --horizon build/qa/horizon/sdk-source --output build/qa/sdk-check
