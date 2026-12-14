@@ -41,8 +41,13 @@ the default classic biome. All runtime worlds were disposable QA worlds.
 The isolated actual Title logic test passed mouse/keyboard arrows, Escape,
 Done/Cancel/Reset and saved-setting refusal before replacement. Runtime keyboard
 injection at the title is unavailable in the existing control API; no desktop
-automation was used. Three adapter tests cover invalid data, roundtrip and each
-exposed minimum/maximum, including combined bounds through finite terrain queries.
+automation was used. Adapter tests cover invalid data, roundtrip, each exposed
+minimum/maximum including combined bounds through finite terrain queries, and
+that every control has a unique path, an English translation and the documented
+28-field schema. A Python check keeps the staging, forwarding, workflow and
+mixin manifest engine revisions and packaging mixin revision in agreement and
+confirms the editor module is staged. The host dependency pull requests are
+still open and draft, so the preview cannot yet stage against the 0.1.0 host pin.
 
 Public-tree, formatting and full workspace Clippy with warnings denied passed.
 The broad Windows host check has 2,610 passing tests and one unchanged drop-motion

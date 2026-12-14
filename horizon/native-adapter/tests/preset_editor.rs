@@ -38,6 +38,38 @@ fn malformed_missing_wrong_types_and_outside_ranges_refuse() {
 }
 
 #[test]
+fn every_control_has_a_translation_and_the_documented_schema() {
+    assert_eq!(FIELDS.len(), 28);
+    let language: Value = serde_json::from_str(include_str!(
+        "../../native-content/assets/terraforged/lang/en_us.json"
+    ))
+    .unwrap();
+    let translations = language
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|key| key.starts_with("terraforged.customize."))
+        .count();
+    assert_eq!(translations, FIELDS.len());
+    for (index, field) in FIELDS.iter().enumerate() {
+        assert!(field.path.starts_with('/'));
+        assert!(
+            FIELDS[..index].iter().all(|other| other.path != field.path),
+            "duplicate path {}",
+            field.path
+        );
+        assert!(
+            language
+                .get(field.label)
+                .and_then(Value::as_str)
+                .is_some_and(|label| !label.trim().is_empty()),
+            "missing translation {}",
+            field.label
+        );
+    }
+}
+
+#[test]
 fn exposed_bounds_construct_native_generators_and_keep_finite_terrain() {
     use terraforged_native_adapter::{noise_registry::NoiseRegistry, preset::CellPresetInput};
     use terraforged_native_core::{
