@@ -1,8 +1,8 @@
 # TerraForged Classic on Horizon
 
 This developer branch supplies two world types for **fresh local tests**.
-See the [dev5 client check](../../docs/horizon/sdk-merged-preview.md) for
-loading, saving and the comparison with unmodified Horizon.
+Classic dev6 runs on unmodified [Horizon source](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591).
+Keep the native package and the engine that compiled it together.
 
 - **TerraForged** keeps the vanilla biome source. Customize edits the new
   Overworld's terrain. Done commits the draft, Cancel discards it and Reset
@@ -21,56 +21,24 @@ suggests the nearest suitable center. Horizon still picks the column and
 height. This is a hint. It cannot guarantee safe ground for every seed.
 Loading a world with an established spawn keeps it.
 
-## Build the matching engine
+## Build Classic dev6
 
-Horizon has merged the [biome mapper](https://github.com/horizon-rust/horizon/pull/20273),
-[feature queries](https://github.com/horizon-rust/horizon/pull/21911)
-and [preset spawn center](https://github.com/horizon-rust/horizon/pull/21925).
-There are two tested source targets. Use a **fresh checkout** and keep
-the package with the engine that compiled it.
-
-### Build Classic dev5
-
-Start from the upstream revision that contains all three APIs.
-Add [the tested search fix](https://github.com/horizon-rust/horizon/pull/24036)
-in one merge. This version keeps the original full lookup when a structure
-terrain provider is active or an exclusion targets a concentric structure set.
-It uses the faster search for the two included presets on their own.
-
-Run these commands from a POSIX shell or Git Bash. Check the tree before
-building the game. A later PR head may include other changes.
-
-```sh
-set -eu
-git clone --no-checkout https://github.com/horizon-rust/horizon.git horizon-classic-test
-git -C horizon-classic-test fetch origin pull/24036/head
-git -C horizon-classic-test switch --detach 1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a
-git -C horizon-classic-test merge --no-ff --no-edit c4ece74512289ee527fcba7d1425fcdf53e6ef66
-test "$(git -C horizon-classic-test rev-parse 'HEAD^{tree}')" = 1df7def398ebd4afa9c08a637fa3f22e85757b63
-```
-
-For the earlier [dev4 measurements](../../docs/horizon/sdk-load-save.md),
-use the [matching TerraForged revision](https://github.com/TheApple05/TerraForged-Horizon/tree/c89c27b7bb05670cea2c9c0da0b5cc8d999f936f)
-and its build instructions. Keep the old installation and its saves separate.
-
-### Check the merged APIs
-
-For the first upstream revision with all three APIs, use this shorter
-checkout in its own directory. This revision still has the original
-stronghold search. The SDK tests passed here with Rust 1.100.0.
+The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273),
+[feature queries](https://github.com/horizon-rust/horizon/pull/21911),
+[preset spawn center](https://github.com/horizon-rust/horizon/pull/21925)
+and [stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
+are all in this commit. From the TerraForged repository, check out Horizon
+once. No local merge is required.
 
 ```sh
 git clone --no-checkout https://github.com/horizon-rust/horizon.git horizon-classic-test
-git -C horizon-classic-test switch --detach 1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a
+git -C horizon-classic-test switch --detach 3edd64cf965d345b02fd1ffa98d76e25e9229591
 ```
 
-### Test and pack either target
-
-From the TerraForged repository, use the prepared 26.3 resource directory
-for the target engine. The scripts check the revision or integration tree
-and require clean tracked files. Each local merge has its own commit ID.
-Staging writes that ID into the mod manifest and isolates the packer
-build by revision.
+Build Horizon from this checkout and prepare its Minecraft Java 26.3
+resources locally. The SDK check and the packer both require this exact
+revision with clean tracked files. Use the prepared resource directory
+in the staging command below.
 
 ```sh
 cargo fetch --locked --manifest-path horizon-classic-test/Cargo.toml
@@ -84,12 +52,124 @@ uses the checked-out Horizon packer, compares every member with the
 fresh stage and refuses to replace an existing archive. Omit the flag
 if you only need the project. Choose a new output directory for each run.
 
-Install just the HMOD in a fresh instance. The native code is unsigned
-and the staged settings come from your game installation. Keep the
-package local and 0.1.0 saves on their matching runtime. See the
-[Classic client check](../../docs/horizon/sdk-classic-check.md) for
-[launcher setup](../../docs/horizon/sdk-classic-check.md#testing-an-installed-native-package),
-survival, decoration and saved-world comparisons.
+## Try it in a local launcher instance
+
+Follow Horizon's [developer build instructions](https://github.com/horizon-rust/horizon/blob/3edd64cf965d345b02fd1ffa98d76e25e9229591/docs/modding/src/how-to/native-mods/07-local-developer-builds.md).
+Use an isolated launcher home and game folder. Build both the game and
+the client SDK from the pinned checkout. On Windows our developer game
+used Rust 1.99.1 MSVC. The native SDK and mod used Rust 1.99.1 for
+`x86_64-pc-windows-gnu` with MinGW. Use the launcher-matched toolchain
+for `python tools/prebuilt_game.py build SDK_FOLDER`.
+
+After developer installation and preparation, create a fresh instance.
+Put just `terraforged.hmod` under its `horizon-native-mods` directory.
+Enable `mod.terraforged:true` in that instance's `horizon-mods.txt`.
+Set `HORIZON_LAUNCHER_DEVELOPER_SDK` to the absolute SDK path in the
+test process. Native mods run with your account's permissions. Review
+the source before trusting either unsigned build.
+
+```sh
+horizon-launcher native-build --instance INSTANCE --version DEVELOPER_TAG --trust-native-code --profile optimized
+horizon-launcher play --instance INSTANCE --version NATIVE_TAG
+```
+
+Use the developer tag returned by installation and the native tag
+returned by the build. For an offline developer installation set
+`HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1` in the test process. Published
+launcher builds use normal sign-in. Keep the package local because staging
+uses settings from your game installation. Keep 0.1.0 saves on their
+matching runtime. See the [Classic client check](../../docs/horizon/sdk-classic-check.md)
+for survival, decoration and copied-save comparisons.
+
+## What was checked
+
+On Windows x64, the eight SDK tests passed on the upstream revision
+above. Two fresh archives of `0.2.0-classic.dev6` matched byte for byte.
+Each contained 148 files, including all three licenses. The only changes
+from dev5 were the version and Horizon revision in the two manifests.
+
+| Archive | Value |
+| --- | --- |
+| Size | 216,280 bytes |
+| SHA-256 | `1afb4ce318fa14495a74ef801e01904d737f6753dffa99e7ff6005be4f5aec82` |
+
+### How long does a world take to load?
+
+On this Windows x64 machine, we created worlds with the same two seeds
+three times per build. Creation ends when `horizon-ctl wait-ready`
+succeeds. A player can appear sooner and distant terrain can continue
+to load afterwards. We used the editable preset at continent size 5300,
+render distance 6, simulation distance 12 and a 30 FPS cap. These are
+medians from local offscreen singleplayer sessions.
+
+| Action | [Earlier Horizon](https://github.com/horizon-rust/horizon/commit/1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a) | Dev6 |
+| --- | ---: | ---: |
+| Create seed 3996 near a stronghold search area | 108.38 s | 14.48 s |
+| First Save and Quit | 0.75 s | 0.73 s |
+| Reopen seed 3996 | 6.59 s | 5.78 s |
+| Reopen through return to title | 93.77 s | 8.63 s |
+| Create seed 3244 second | 6.34 s | 6.39 s |
+
+The two immediate exits after reopening 3996 took 84.77 and 87.17
+seconds on the earlier build. Dev6 took 0.81 and 0.80 seconds. The
+third run on each build waited for the chunk queue to clear before
+saving. The wait alone took 121.20 and 6.23 seconds respectively.
+Background load varied and the first control run overlapped a build.
+The two revisions include other changes. The
+[dev5 comparison](../../docs/horizon/sdk-merged-preview.md) isolates
+the stronghold optimization on the earlier base.
+
+We checked the player installation with a disposable game folder.
+At render distance 12, create took 41.66 seconds and a fresh process
+reopened the edited world in 12.73. The two saves took 0.75 and 0.72
+seconds. All 16,384 glass blocks in 64 chunks, the marker, three
+diamonds, player position, world spawn and generator settings survived.
+
+We sent `/locate structure minecraft:stronghold` through in-game chat
+in two fresh worlds. The command took 47.30 and 87.17 seconds after
+the view filled. Both times it reported (8128, 11744), 136 blocks
+away. The saved start at chunk (508, 734) retained all 137 pieces
+after reopening. Ordinary chunk generation checks nearby candidates.
+An explicit lookup can still search all 128 positions.
+
+On Normal seed 77 the same client with and without TerraForged produced
+identical block states, biomes, structure starts and references in the
+27 pregenerated chunks we compared across all three dimensions.
+
+Use the [archived dev5 instructions](https://github.com/TheApple05/TerraForged-Horizon/blob/fd0d9705680c6fb538440076f2f570547e1166a0/horizon/native-sdk/README.md)
+to repeat the isolated comparison.
+
+### What survived the trip?
+
+The Classic world at seed `8675309` started on the snowy ridge. After
+death, the player respawned on leaves with full health. We visited the
+[17 reference sites](../../docs/horizon/sdk-classic-check.md#reproduce-the-paired-worlds)
+and 156 more regions in 105 minutes 53 seconds at render and simulation
+distance 12. The client saved in 1.02 seconds. A fresh process opened
+the editable worlds in reverse order, checked their different settings,
+then restored the final Classic position (1277960, 220, -1916920).
+
+A distant teleport can still leave the view filling in. On the 156
+new regions it took a median of 35.38 seconds at a 60 FPS cap to
+observe two stable readings with at least 625 chunks, a loaded center
+and visible terrain. Some meshes could still be building. The dev4
+run on an earlier engine took 7.61 seconds at a 30 FPS cap. The
+settings and engine both changed. This measures the whole view after
+a large jump, separate from normal world loading and Save and Quit.
+
+All 17 biome checks passed. The paired control disabled the three
+placement counts. In the target chunks, the feature materials changed
+in 77 columns at Bryce, 105 at Stone Forest and 121 in marshland.
+On the Normal preset, the visited samples matched in all 27 chunks
+with and without the mod.
+
+The central nine chunks at each stop matched dev4 at all 2,391,552
+biome samples. Of 153,059,328 block IDs, 4,493 differed. The strict
+structure comparison found one different field, the `hps` marker in
+mineshaft corridor 109 at chunk (60417, -90625). Both saves held the
+same cave-spider spawner and block entity at (966745, -1, -1449970).
+All 1,435 pieces in 15 starts matched in geometry and references.
+The dev5 and dev6 starts matched in every saved field.
 
 For the optional 0.1.0 placement regression, use
 [`--isolated-placement`](../../docs/horizon/sdk-classic-check.md#separating-placement-from-later-changes)

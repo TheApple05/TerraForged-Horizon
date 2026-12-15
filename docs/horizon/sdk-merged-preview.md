@@ -1,9 +1,12 @@
 # TerraForged Classic dev5 on Horizon 26.3
 
+These measurements isolate the loading fix before the move to
+[dev6 on unmodified Horizon](../../horizon/native-sdk/README.md).
+
 Use **TerraForged Classic** for the fixed terrain and its 17 biome variants.
 Use **TerraForged** to edit a new world's terrain. Start in a fresh Windows
 x64 developer instance. Keep older worlds and their runtimes together.
-The [build instructions](../../horizon/native-sdk/README.md#build-classic-dev5)
+The [build instructions](https://github.com/TheApple05/TerraForged-Horizon/blob/fd0d9705680c6fb538440076f2f570547e1166a0/horizon/native-sdk/README.md#build-classic-dev5)
 pin the source for offline singleplayer.
 
 ## What changed
@@ -151,6 +154,30 @@ structure start and reference. The same comparison also passed between
 the two modded builds. All four worlds used the same settings and spawn
 (0, 97, 0).
 
+In the played Normal worlds on the upstream control we found two state
+differences at (2863, -55, 7337) and the block directly above. One client
+had obsidian and water, the other lava and air. The remote test above
+had lava and air in both. The dev5 played sample matched in all 27 chunks.
+
+## Classic trip
+
+The dev5 client visited all 17 reference locations and 156 additional
+regions in one session lasting 106 minutes 47 seconds. The paired test
+with three placement counts set to zero matched all 17 biome samples.
+Bryce changed 77 columns, Stone Forest 105 and marshland 123. The client
+saved in 1.11 seconds and returned to (1277960, 220, -1916920) after
+a full restart. We reopened the two same-seed editable worlds in reverse
+order and checked that their saved settings stayed separate.
+
+Against dev4, the central nine chunks at each stop agreed in all 2,391,552
+biome samples. There were 4,532 different block IDs out of 153,059,328.
+The exact structure check found one differing field. In the mineshaft
+starting at chunk (60417, -90625), corridor 109's `hps` flag changed
+from 0 to 1. All 1,435 pieces across 15 starts had matching IDs, bounds,
+orientation and depth. The references matched. Both saves contained
+one spawner in that corridor and its cave-spider block entity at
+(966745, -1, -1449970). This leaves one saved metadata difference.
+
 ## Installed preview
 
 Two local native builds of the same HMOD produced different DLLs.
@@ -168,7 +195,7 @@ real profile retained its first-run accessibility choices.
 
 ## Reproduce the comparison
 
-1. Build both targets in the [SDK guide](../../horizon/native-sdk/README.md).
+1. Build both targets in the [dev5 SDK guide](https://github.com/TheApple05/TerraForged-Horizon/blob/fd0d9705680c6fb538440076f2f570547e1166a0/horizon/native-sdk/README.md).
    For the original control metadata, use the [dev4 staging scripts](https://github.com/TheApple05/TerraForged-Horizon/tree/c89c27b7bb05670cea2c9c0da0b5cc8d999f936f)
    on Horizon `1b53178`. Run each package with its matching engine,
    launcher data and prepared 26.3 resources in a separate directory.

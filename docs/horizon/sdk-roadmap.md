@@ -7,8 +7,9 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 ## Next playable milestones
 
-Start with the [dev5 client check](sdk-merged-preview.md) for the current
-package and loading fix. The [stock client check](sdk-stock-check.md)
+[Classic dev6](../../horizon/native-sdk/README.md) uses one upstream
+Horizon commit. The [dev5 comparison](sdk-merged-preview.md) isolates
+the stronghold change. The [stock client check](sdk-stock-check.md)
 covers the editor and Re-Create. The [earlier Classic checks](sdk-classic-check.md)
 cover spawn and copied saves.
 
@@ -41,12 +42,13 @@ process interruption during a 64-chunk edit kept only one chunk of the
 change. Preserve the entire original save and its runtime. Use the copy
 tool for experiments only.
 
-Classic dev4 introduced a [loading and saving fix](sdk-load-save.md) for
-worlds near a possible stronghold. Dev5 tests the change separately
-on top of the three merged APIs. Include seed `3996` at continent size
-`5300` and control seed `3244` in each candidate check. Time Save and Quit immediately after reopening
-as well as after creation. Reopen a copy in a fresh process and check
-the edited blocks, inventory, spawn and world settings on disk.
+For load and save checks, start with seed `3996` at continent size
+`5300`. Repeat with `3244`, including a run with that seed first. Time
+Save and Quit immediately after reopening and again after the chunk
+queue empties. Measure the full round trip so moving the wait between
+those steps is visible. Time explicit stronghold lookups separately.
+Reopen a copy in a fresh process and check the edited blocks, inventory,
+player position, spawn and world settings on disk.
 
 ## Keep the two builds independent
 
@@ -69,14 +71,20 @@ and the extra land check separate so each can be tested independently.
 
 ## Move from the development engine to Nightly
 
-All three APIs have [merged into Horizon](https://github.com/horizon-rust/horizon/commit/1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a).
-The [SDK tests and package check](sdk-load-save.md#check-against-merged-horizon)
-passed on that source. On December 14, 2026, launcher 0.2.109 listed
-`nightly-2026-12-13-7ec3f5b` as its newest Nightly. It includes the spawn
-hook. Classic still needs the mapper and feature queries in a published
-build. The [stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
-has since [merged](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591).
-Use a build with all four changes for the next preview.
+[Dev6](../../horizon/native-sdk/README.md) pins the
+[upstream merge](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591)
+that includes all three APIs and the
+[stronghold fix](https://github.com/horizon-rust/horizon/pull/24036).
+The eight SDK tests, launcher build and offline singleplayer checks ran
+on this revision. The [older measurements](sdk-load-save.md#check-against-merged-horizon)
+used the first revision with the three APIs.
+
+On December 15, 2026, Horizon launcher 0.2.109 listed
+`nightly-2026-12-13-7ec3f5b` as the newest Nightly.
+[That revision](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19)
+includes the spawn hook. The mapper, feature queries and stronghold
+fix still need to reach a published build. Signed-in Play on that
+build needs a separate test.
 
 1. **Retest spawn on a signed build.** Keep the same three
    stock seeds as controls. Add the two failure cases covered by the
@@ -84,8 +92,8 @@ Use a build with all four changes for the next preview.
    can still be underwater. Require a dry survival start and respawn in the
    played worlds before recommending the preview for survival.
 2. **Bring Classic across as a unit.** Wait for a published engine with
-   the mapper, feature queries and spawn hook. Pin that checkout in
-   `check_native_sdk.py`. Its revision also goes into the package through
+   the mapper, feature queries, spawn hook and stronghold fix. Pin the
+   published revision in `check_native_sdk.py`. It also goes into the package through
    `stage_native_sdk.py`. Rebuild the package from a fresh stage with new
    resources. Repeat both client checks on that exact installation.
 3. **Keep Classic fixed while testing the editor.** Only expose Customize

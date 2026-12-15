@@ -433,7 +433,7 @@ unsigned developer installation. The signed Nightly requires normal sign-in.
 ### Rebuild the local archive
 
 Run `stage_native_sdk.py` with `--pack` as shown in the
-[build instructions](../../horizon/native-sdk/README.md#build-the-matching-engine).
+[dev3 build instructions](https://github.com/TheApple05/TerraForged-Horizon/blob/e119a7662184626874478ad2fbf0f26063db44fb/horizon/native-sdk/README.md#build-the-matching-engine).
 The merged revision has no published compatibility table. The local
 packer calls Horizon's `Package::pack_directory` for that exact build.
 It checks every file name and uncompressed byte before creating a new

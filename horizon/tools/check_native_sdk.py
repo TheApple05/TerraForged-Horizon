@@ -1,4 +1,4 @@
-"""Test TerraForged terrain, biomes and spawn against the pinned Horizon integration tree."""
+"""Test TerraForged terrain, biomes and spawn against the pinned Horizon commit."""
 
 from __future__ import annotations
 
@@ -9,11 +9,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# First upstream commit with all three Classic APIs. This commit predates
-# the ring-search optimization, so keep the faster preview reproducible too.
-HORIZON_API_REVISION = "1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a"
-# Local merges of the search fix have different commits but the same tree.
-HORIZON_TREE = "1df7def398ebd4afa9c08a637fa3f22e85757b63"
+# First upstream commit with the Classic APIs and the stronghold search fix.
+HORIZON_API_REVISION = "3edd64cf965d345b02fd1ffa98d76e25e9229591"
 
 
 def checked_revision(horizon: Path) -> str:
@@ -21,10 +18,8 @@ def checked_revision(horizon: Path) -> str:
         return subprocess.check_output(["git", "-C", str(horizon), *args], text=True).strip()
 
     head = git("rev-parse", "HEAD")
-    if head != HORIZON_API_REVISION and git("rev-parse", head + "^{tree}") != HORIZON_TREE:
-        raise ValueError(
-            f"Use Horizon commit {HORIZON_API_REVISION} or the optimized integration tree {HORIZON_TREE}"
-        )
+    if head != HORIZON_API_REVISION:
+        raise ValueError(f"Use Horizon commit {HORIZON_API_REVISION}")
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("Use a Horizon checkout with clean tracked files")
     return head
