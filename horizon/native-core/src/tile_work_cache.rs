@@ -84,8 +84,14 @@ impl TileWorkCache {
                 .lock()
                 .map_err(|_| GraphError::InvalidSourceParameters("native tile cache poisoned"))?;
             if let Some(tile) = state.tiles.get(&key).cloned() {
-                state.order.retain(|k| *k != key);
-                state.order.push_back(key);
+                // Adjacent terrain samples usually hit the same tile or one
+                // just used by another worker. Touch only the changed tail.
+                if state.order.back() != Some(&key) {
+                    if let Some(index) = state.order.iter().rposition(|&k| k == key) {
+                        state.order.remove(index);
+                    }
+                    state.order.push_back(key);
+                }
                 return Ok(tile);
             }
             if let Some(flight) = state.flights.get(&key).cloned() {
@@ -225,6 +231,22 @@ mod tests {
         drop(first);
         assert!(weak_first.upgrade().is_none());
         assert_eq!(cache.counts().unwrap(), (0, 0));
+    }
+    #[test]
+    fn repeated_hits_keep_the_other_tiles_in_eviction_order() {
+        let cache = TileWorkCache::new(4, 1);
+        let held: Vec<_> = (0..4)
+            .map(|x| Arc::downgrade(&cache.get((x, 0), tile).unwrap()))
+            .collect();
+        for _ in 0..32 {
+            let hit = cache.get((1, 0), || panic!("unexpected rebuild")).unwrap();
+            assert!(Arc::ptr_eq(&hit, &held[1].upgrade().unwrap()));
+        }
+        for (x, oldest) in (4..8).zip([0, 2, 3, 1]) {
+            assert!(held[oldest].upgrade().is_some());
+            cache.get((x, 0), tile).unwrap();
+            assert!(held[oldest].upgrade().is_none());
+        }
     }
     #[test]
     fn concurrent_readers_share_one_build_and_one_arc() {

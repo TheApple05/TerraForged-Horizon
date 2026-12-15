@@ -17,7 +17,7 @@ from check_native_sdk import ROOT, checked_revision
 from stage_classic_datapack import generated_files
 
 MIXINS_REVISION = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
-VERSION = "0.2.0-classic.dev3"
+VERSION = "0.2.0-classic.dev4"
 GEOLOGY = {
     "bryce": "bryce_surface",
     "stone_forest": "stone_forest_surface",
@@ -76,7 +76,7 @@ def classic_files(
 def stage(
     output: Path, horizon: Path, resources: Path | None = None, *,
     zero_geology: bool = False, isolated_placement: bool = False,
-) -> None:
+) -> str:
     if (zero_geology or isolated_placement) and resources is None:
         raise ValueError("Geology tests need --resources to stage both presets")
     revision = checked_revision(horizon)
@@ -182,10 +182,13 @@ mixins = "{MIXINS_REVISION}"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         shutil.copytree(root / "native-content/assets", output / "assets")
+    return revision
 
 
-def pack(stage_dir: Path, horizon: Path) -> bytes:
-    # The combined checkout has no published SDK for the CLI's compatibility scan.
+def pack(stage_dir: Path, horizon: Path, revision: str) -> bytes:
+    if checked_revision(horizon) != revision:
+        raise ValueError("The Horizon revision changed during staging")
+    target = ROOT / "build/qa/sdk-packer" / revision
     # Use the checkout's own exact-build packer and its dependency versions.
     with tempfile.TemporaryDirectory() as temp:
         project = Path(temp)
@@ -206,7 +209,7 @@ path = "main.rs"
 horizon-mod-package = {{ path = {json.dumps(package.as_posix(), ensure_ascii=False)} }}
 """, encoding="utf-8")
         return subprocess.check_output([
-            "cargo", "run", "--quiet", "--offline", "--target-dir", str(ROOT / "build/qa/sdk-packer"),
+            "cargo", "run", "--quiet", "--offline", "--target-dir", str(target),
             "--", str(stage_dir),
         ], cwd=project)
 
@@ -227,7 +230,7 @@ def write_archive(stage_dir: Path, archive: Path, contents: bytes) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--horizon", required=True, type=Path, help="Clean Horizon checkout with all three APIs")
+    parser.add_argument("--horizon", required=True, type=Path, help="Clean checkout of a supported Horizon revision with the Classic APIs")
     parser.add_argument("--resources", type=Path, help="Prepared Horizon 26.3 resources, to include both world presets")
     parser.add_argument("--zero-geology", action="store_true", help="Test control only. Suppress pillars and marsh placement")
     parser.add_argument("--isolated-placement", action="store_true",
@@ -243,9 +246,12 @@ def main() -> int:
     try:
         resources = args.resources.resolve() if args.resources is not None else None
         horizon = args.horizon.resolve()
-        stage(output, horizon, resources, zero_geology=args.zero_geology, isolated_placement=args.isolated_placement)
+        revision = stage(
+            output, horizon, resources,
+            zero_geology=args.zero_geology, isolated_placement=args.isolated_placement,
+        )
         if archive:
-            contents = pack(output, horizon)
+            contents = pack(output, horizon, revision)
             write_archive(output, archive, contents)
             print(f"{hashlib.sha256(contents).hexdigest()}  {archive}")
     except (ValueError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:

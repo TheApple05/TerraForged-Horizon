@@ -21,28 +21,60 @@ Loading a world with an established spawn keeps it.
 
 ## Build the matching engine
 
-Use a **new test checkout** with the [biome mapper](https://github.com/horizon-rust/horizon/pull/20273),
+Horizon has merged the [biome mapper](https://github.com/horizon-rust/horizon/pull/20273),
 [feature queries](https://github.com/horizon-rust/horizon/pull/21911)
 and [preset spawn center](https://github.com/horizon-rust/horizon/pull/21925).
-The stock Nightly used in the [editor check](../../docs/horizon/sdk-stock-check.md)
-lacks these APIs. These commands reproduce the combined engine in a separate directory.
+There are two tested source targets. Use a **fresh checkout** and keep
+the package with the engine that compiled it.
+
+### Reproduce the fast dev4 preview
+
+The [load and save measurements](../../docs/horizon/sdk-load-save.md)
+used a specific integration of the three APIs and the first patch from
+[Horizon #24036](https://github.com/horizon-rust/horizon/pull/24036).
+These commands reproduce that source tree from a POSIX shell or Git Bash.
+Both tree checks must pass. Use this build for the two included presets
+in isolation. The pinned patch predates the safeguard for other mods
+that supply per-chunk structure terrain.
 
 ```sh
+set -eu
 git clone --no-checkout https://github.com/horizon-rust/horizon.git horizon-classic-test
-git -C horizon-classic-test fetch origin pull/20273/head pull/21911/head pull/21925/head
+git -C horizon-classic-test fetch origin pull/20273/head pull/21911/head pull/21925/head pull/24036/head
 git -C horizon-classic-test switch --detach b5ab4b2b9418e0bb179967d178fa8ff5a9a169e5
 git -C horizon-classic-test merge --no-ff --no-edit 9e305377ba90f4ac3dc7d93f028fd99e94487763
 git -C horizon-classic-test merge --no-ff --no-edit 63b098beec6f2dfd2d6283e72ad7a39523feb4f9
-git -C horizon-classic-test rev-parse "HEAD^{tree}"
+test "$(git -C horizon-classic-test rev-parse 'HEAD^{tree}')" = eff4fb5c83f69a44009dea80ebb3ae6c8e15dcef
+fix=5df23cc4ec536439ea325942bff5e5a6990b0084
+git -C horizon-classic-test diff "$fix^" "$fix" | git -C horizon-classic-test apply --index -C0
+test "$(git -C horizon-classic-test write-tree)" = 5b36aff58ed1d191137e7c86aa74f1f930e71508
+git -C horizon-classic-test commit -m "Include the nearby stronghold search fix for Classic"
+```
+
+### Check the merged APIs
+
+For the first upstream revision with all three APIs, use this shorter
+checkout in its own directory. This revision still has the original
+stronghold search. The SDK tests passed here with Rust 1.100.0.
+
+```sh
+git clone --no-checkout https://github.com/horizon-rust/horizon.git horizon-classic-test
+git -C horizon-classic-test switch --detach 1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a
+```
+
+### Test and pack either target
+
+From the TerraForged repository, use the prepared 26.3 resource directory
+for the target engine. The scripts check the revision or integration tree
+and require clean tracked files. Each local merge has its own commit ID.
+Staging writes that ID into the mod manifest and isolates the packer
+build by revision.
+
+```sh
 cargo fetch --locked --manifest-path horizon-classic-test/Cargo.toml
 python horizon/tools/check_native_sdk.py --horizon horizon-classic-test --output build/qa/sdk-check
 python horizon/tools/stage_native_sdk.py --horizon horizon-classic-test --resources /path/to/prepared/26.3 --output build/qa/sdk-mods/terraforged --pack
 ```
-
-The resulting tree must be `eff4fb5c83f69a44009dea80ebb3ae6c8e15dcef`.
-The scripts check the tree and tracked files, then write the exact local
-commit to the mod manifest. A local merge has its own commit ID. Use that
-engine for development.
 
 With `--pack`, staging writes `build/qa/sdk-mods/terraforged.hmod` next
 to the project directory and prints the package SHA-256. The script

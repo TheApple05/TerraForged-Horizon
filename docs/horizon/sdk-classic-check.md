@@ -1,5 +1,11 @@
 # TerraForged Classic development check
 
+The [dev4 load and save check](sdk-load-save.md) covers the current
+development package. The results below describe earlier builds. In
+particular, the last installation in this report used
+[dev3 source and build steps](https://github.com/TheApple05/TerraForged-Horizon/blob/e119a7662184626874478ad2fbf0f26063db44fb/horizon/native-sdk/README.md).
+Use those steps to reproduce dev3 and keep its worlds separate.
+
 This is a Windows x64 singleplayer test on Minecraft Java 26.3. Keep
 0.1.0 saves on their original runtime. Use fresh instances for the tests
 below. The [Classic source](https://github.com/TheApple05/TerraForged-Horizon/tree/ab96c1d22b30ed8158b827ec7bdad3a9e769f678)
@@ -8,7 +14,7 @@ uses the stock spawn search.
 
 ## Reproduce the paired worlds
 
-Build the [three-PR engine and native mod](../../horizon/native-sdk/README.md).
+Build the [matching dev3 engine and mod](https://github.com/TheApple05/TerraForged-Horizon/blob/e119a7662184626874478ad2fbf0f26063db44fb/horizon/native-sdk/README.md).
 Use a clean checkout and keep the engine and resources fixed. Create a
 second stage in a separate directory with the same command and
 `--zero-geology`. The control sets the placement count to zero for
@@ -90,7 +96,7 @@ An earlier comparison held the same executable fixed with just the
 Its engine tree was `f35a9468786b2fe8c8b81d3ae60f2cc476fea4c8`.
 The [aquifer comparison](sdk-stock-check.md#why-water-changed) used that build.
 
-To reproduce that comparison on the current integration tree, stage two
+To reproduce that comparison on the dev3 integration tree, stage two
 separate test packages with `--isolated-placement`. Add `--zero-geology`
 only to the control. Use the same resources and engine for both.
 

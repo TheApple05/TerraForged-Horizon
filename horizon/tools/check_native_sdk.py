@@ -9,9 +9,11 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# The three upstream branches can be merged locally. Git assigns a new commit id
-# to each merge, so verify the resulting source tree and pin the local commit.
-HORIZON_TREE = "eff4fb5c83f69a44009dea80ebb3ae6c8e15dcef"
+# First upstream commit with all three Classic APIs. This commit predates
+# the ring-search optimization, so keep the faster preview reproducible too.
+HORIZON_API_REVISION = "1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a"
+# Local replays of the optimized integration have different commit IDs.
+HORIZON_TREE = "5b36aff58ed1d191137e7c86aa74f1f930e71508"
 
 
 def checked_revision(horizon: Path) -> str:
@@ -19,8 +21,10 @@ def checked_revision(horizon: Path) -> str:
         return subprocess.check_output(["git", "-C", str(horizon), *args], text=True).strip()
 
     head = git("rev-parse", "HEAD")
-    if git("rev-parse", head + "^{tree}") != HORIZON_TREE:
-        raise ValueError(f"Build the documented Horizon merge with tree {HORIZON_TREE} first")
+    if head != HORIZON_API_REVISION and git("rev-parse", head + "^{tree}") != HORIZON_TREE:
+        raise ValueError(
+            f"Use Horizon commit {HORIZON_API_REVISION} or the optimized integration tree {HORIZON_TREE}"
+        )
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("Use a Horizon checkout with clean tracked files")
     return head

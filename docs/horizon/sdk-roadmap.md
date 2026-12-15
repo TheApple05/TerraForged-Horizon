@@ -9,7 +9,8 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 The [stock client check](sdk-stock-check.md) covers the editor and
 Re-Create. The [Classic client check](sdk-classic-check.md)
-tracks the separate development build, including spawn and copied saves.
+covers spawn and copied saves on earlier builds. The [dev4 check](sdk-load-save.md)
+covers the current package and the stronghold search fix.
 
 **Start a fresh world on the development build.** Try seed `8675309`
 in both presets. Choose **TerraForged Classic** for the
@@ -40,6 +41,14 @@ process interruption during a 64-chunk edit kept only one chunk of the
 change. Preserve the entire original save and its runtime. Use the copy
 tool for experiments only.
 
+Classic dev4 adds a [loading and saving fix](sdk-load-save.md) for
+worlds near a possible stronghold. Chunks only need the searches that
+can affect them. A full structure lookup can finish the rest. Include
+seed `3996` at continent size `5300` and control seed `3244` in the
+next candidate check. Time Save and Quit immediately after reopening
+as well as after creation. Reopen a copy in a fresh process and check
+the edited blocks, inventory, spawn and world settings on disk.
+
 ## Keep the two builds independent
 
 The [stock build](https://github.com/TheApple05/TerraForged-Horizon/blob/ecb7380e67388f2ef774ccf363a2e1a63fe1c7cf/horizon/native-sdk/README.md) uses only published APIs.
@@ -50,7 +59,7 @@ and still need its terrain cache. Keep comparison inputs fixed so
 a change in Horizon's own terrain is distinguishable from a mod regression.
 
 The [Classic integration branch](https://github.com/TheApple05/TerraForged-Horizon/tree/codex/sdk-classic-biome-mapper)
-depends on three upstream changes. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
+uses three upstream APIs. The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273)
 selects biomes for a particular source. The [feature queries](https://github.com/horizon-rust/horizon/pull/21911)
 let pillars read nearby unzoomed biomes and let marshes use the world's sea level.
 The [spawn center](https://github.com/horizon-rust/horizon/pull/21925)
@@ -61,8 +70,16 @@ and the extra land check separate so each can be tested independently.
 
 ## Move from the development engine to Nightly
 
-1. **Take spawn first if it lands separately.** Keep the same three stock
-   seeds as controls. Add the two failure cases covered by the
+All three APIs have [merged into Horizon](https://github.com/horizon-rust/horizon/commit/1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a).
+The [SDK tests and package check](sdk-load-save.md#check-against-merged-horizon)
+passed on that source. On December 14, 2026, launcher 0.2.109 listed
+`nightly-2026-12-13-7ec3f5b` as its newest Nightly. It includes the spawn
+hook. Classic still needs the mapper and feature queries in a published
+build. Check [the stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
+separately before changing the playable preview.
+
+1. **Retest spawn on a signed build.** Keep the same three
+   stock seeds as controls. Add the two failure cases covered by the
    [land check](sdk-classic-check.md#spawn-and-respawn). A centered start
    can still be underwater. Require a dry survival start and respawn in the
    played worlds before recommending the preview for survival.
