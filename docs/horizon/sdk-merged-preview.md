@@ -1,7 +1,7 @@
 # TerraForged Classic dev5 on Horizon 26.3
 
 These measurements isolate the loading fix before the move to
-[dev6 on unmodified Horizon](../../horizon/native-sdk/README.md).
+[dev6 on unmodified Horizon](https://github.com/TheApple05/TerraForged-Horizon/blob/2de1fe417eab0d27d74274610bc791628767c15c/horizon/native-sdk/README.md).
 
 Use **TerraForged Classic** for the fixed terrain and its 17 biome variants.
 Use **TerraForged** to edit a new world's terrain. Start in a fresh Windows

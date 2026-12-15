@@ -7,7 +7,7 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 ## Next playable milestones
 
-[Classic dev6](../../horizon/native-sdk/README.md) uses one upstream
+[Classic dev8](../../horizon/native-sdk/README.md) uses one upstream
 Horizon commit. The [dev5 comparison](sdk-merged-preview.md) isolates
 the stronghold change. The [stock client check](sdk-stock-check.md)
 covers the editor and Re-Create. The [earlier Classic checks](sdk-classic-check.md)
@@ -71,20 +71,19 @@ and the extra land check separate so each can be tested independently.
 
 ## Move from the development engine to Nightly
 
-[Dev6](../../horizon/native-sdk/README.md) pins the
-[upstream merge](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591)
-that includes all three APIs and the
-[stronghold fix](https://github.com/horizon-rust/horizon/pull/24036).
-The eight SDK tests, launcher build and offline singleplayer checks ran
-on this revision. The [older measurements](sdk-load-save.md#check-against-merged-horizon)
+[Dev8](../../horizon/native-sdk/README.md) pins the
+[upstream merge](https://github.com/horizon-rust/horizon/commit/1daf1291092fefb78a223b81972bbe8bdea728a8)
+that includes all three APIs, the [stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
+and [local chunk delivery](https://github.com/horizon-rust/horizon/pull/24539).
+The [older measurements](sdk-load-save.md#check-against-merged-horizon)
 used the first revision with the three APIs.
 
-On December 15, 2026, Horizon launcher 0.2.109 listed
+On December 15, 2026, Horizon launcher 0.2.110 listed
 `nightly-2026-12-13-7ec3f5b` as the newest Nightly.
 [That revision](https://github.com/horizon-rust/horizon/commit/7ec3f5b46c2cd06bff377e8080bffef3e7edff19)
-includes the spawn hook. The mapper, feature queries and stronghold
-fix still need to reach a published build. Signed-in Play on that
-build needs a separate test.
+includes the spawn hook. It predates the mapper, feature queries and
+both loading fixes. An official launcher can run a local developer
+build. To qualify a Nightly, test its own game and matching SDK.
 
 1. **Retest spawn on a signed build.** Keep the same three
    stock seeds as controls. Add the two failure cases covered by the
@@ -92,8 +91,9 @@ build needs a separate test.
    can still be underwater. Require a dry survival start and respawn in the
    played worlds before recommending the preview for survival.
 2. **Bring Classic across as a unit.** Wait for a published engine with
-   the mapper, feature queries, spawn hook and stronghold fix. Pin the
-   published revision in `check_native_sdk.py`. It also goes into the package through
+   the mapper, feature queries, spawn hook and both loading fixes. Pin
+   the published revision in `check_native_sdk.py` and the `sdk` job of
+   `.github/workflows/native-noise.yml`. The package gets the pin from
    `stage_native_sdk.py`. Rebuild the package from a fresh stage with new
    resources. Repeat both client checks on that exact installation.
 3. **Keep Classic fixed while testing the editor.** Only expose Customize

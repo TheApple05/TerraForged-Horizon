@@ -1,8 +1,10 @@
 # TerraForged Classic on Horizon
 
 This developer branch supplies two world types for **fresh local tests**.
-Classic dev6 runs on unmodified [Horizon source](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591).
-Keep the native package and the engine that compiled it together.
+Classic dev8 uses [unmodified Horizon source](https://github.com/horizon-rust/horizon/commit/1daf1291092fefb78a223b81972bbe8bdea728a8)
+for Minecraft Java 26.3. Keep the package with the engine that compiled it.
+Use a new instance on Windows x64 with Vulkan. Keep existing saves with their
+original launcher, including worlds from 0.1.0.
 
 - **TerraForged** keeps the vanilla biome source. Customize edits the new
   Overworld's terrain. Done commits the draft, Cancel discards it and Reset
@@ -21,18 +23,18 @@ suggests the nearest suitable center. Horizon still picks the column and
 height. This is a hint. It cannot guarantee safe ground for every seed.
 Loading a world with an established spawn keeps it.
 
-## Build Classic dev6
+## Build Classic dev8
 
 The [biome mapper](https://github.com/horizon-rust/horizon/pull/20273),
 [feature queries](https://github.com/horizon-rust/horizon/pull/21911),
-[preset spawn center](https://github.com/horizon-rust/horizon/pull/21925)
-and [stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
-are all in this commit. From the TerraForged repository, check out Horizon
-once. No local merge is required.
+[preset spawn center](https://github.com/horizon-rust/horizon/pull/21925),
+[stronghold search](https://github.com/horizon-rust/horizon/pull/24036)
+and [local chunk delivery](https://github.com/horizon-rust/horizon/pull/24539)
+are all in this commit. From the TerraForged repository, check out Horizon once.
 
 ```sh
 git clone --no-checkout https://github.com/horizon-rust/horizon.git horizon-classic-test
-git -C horizon-classic-test switch --detach 3edd64cf965d345b02fd1ffa98d76e25e9229591
+git -C horizon-classic-test switch --detach 1daf1291092fefb78a223b81972bbe8bdea728a8
 ```
 
 Build Horizon from this checkout and prepare its Minecraft Java 26.3
@@ -54,12 +56,15 @@ if you only need the project. Choose a new output directory for each run.
 
 ## Try it in a local launcher instance
 
-Follow Horizon's [developer build instructions](https://github.com/horizon-rust/horizon/blob/3edd64cf965d345b02fd1ffa98d76e25e9229591/docs/modding/src/how-to/native-mods/07-local-developer-builds.md).
+Follow Horizon's [developer build instructions](https://github.com/horizon-rust/horizon/blob/1daf1291092fefb78a223b81972bbe8bdea728a8/docs/modding/src/how-to/native-mods/07-local-developer-builds.md).
 Use an isolated launcher home and game folder. Build both the game and
 the client SDK from the pinned checkout. On Windows our developer game
 used Rust 1.99.1 MSVC. The native SDK and mod used Rust 1.99.1 for
 `x86_64-pc-windows-gnu` with MinGW. Use the launcher-matched toolchain
-for `python tools/prebuilt_game.py build SDK_FOLDER`.
+for `python tools/prebuilt_game.py build SDK_FOLDER`. Run that command
+from the Horizon checkout with a separate Cargo target directory for
+each toolchain. Use `python tools/prebuilt_game.py exports SDK_FOLDER`
+to check the Windows DLL limits.
 
 After developer installation and preparation, create a fresh instance.
 Put just `terraforged.hmod` under its `horizon-native-mods` directory.
@@ -76,22 +81,30 @@ horizon-launcher play --instance INSTANCE --version NATIVE_TAG
 Use the developer tag returned by installation and the native tag
 returned by the build. For an offline developer installation set
 `HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1` in the test process. Published
-launcher builds use normal sign-in. Keep the package local because staging
+game builds use normal sign-in. Keep the package local because staging
 uses settings from your game installation. Keep 0.1.0 saves on their
 matching runtime. See the [Classic client check](../../docs/horizon/sdk-classic-check.md)
 for survival, decoration and copied-save comparisons.
 
-## What was checked
+## What was checked in dev8
 
-On Windows x64, the eight SDK tests passed on the upstream revision
-above. Two fresh archives of `0.2.0-classic.dev6` matched byte for byte.
-Each contained 148 files, including all three licenses. The only changes
-from dev5 were the version and Horizon revision in the two manifests.
+On Windows x64 all eight SDK tests passed. Two stages of
+`0.2.0-classic.dev8` produced identical HMODs with 148 files each.
+The packaged files matched the staging directory, including all three
+licenses. Compared with dev7, only the package version and the engine
+revision changed in the two manifests. To reproduce the exact archive
+hash below, preserve the Windows CRLF line endings of the license files.
 
 | Archive | Value |
 | --- | --- |
-| Size | 216,280 bytes |
-| SHA-256 | `1afb4ce318fa14495a74ef801e01904d737f6753dffa99e7ff6005be4f5aec82` |
+| Size | 216,279 bytes |
+| SHA-256 | `7095b189d954223c8fa1e7af3d2ec64e962346728d56202616c8b94d0530dbf5` |
+
+## Earlier dev6 tests
+
+The following measurements used the [dev6 build](https://github.com/TheApple05/TerraForged-Horizon/blob/2de1fe417eab0d27d74274610bc791628767c15c/horizon/native-sdk/README.md)
+at [the stronghold merge](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591),
+before the local chunk delivery change.
 
 ### How long does a world take to load?
 

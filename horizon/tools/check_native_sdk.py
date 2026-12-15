@@ -9,8 +9,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# First upstream commit with the Classic APIs and the stronghold search fix.
-HORIZON_API_REVISION = "3edd64cf965d345b02fd1ffa98d76e25e9229591"
+# First upstream commit with the Classic APIs and both singleplayer loading fixes.
+HORIZON_API_REVISION = "1daf1291092fefb78a223b81972bbe8bdea728a8"
 
 
 def checked_revision(horizon: Path) -> str:
