@@ -28,7 +28,7 @@ keep the existing save format, cache capacity and terrain settings.
 
 ## Run it again
 
-1. Follow the [matching engine and package instructions](../../horizon/native-sdk/README.md).
+1. Use [the dev4 checkout and its engine instructions](https://github.com/TheApple05/TerraForged-Horizon/blob/c89c27b7bb05670cea2c9c0da0b5cc8d999f936f/horizon/native-sdk/README.md).
    For the older build use [the dev3 checkout](https://github.com/TheApple05/TerraForged-Horizon/tree/e119a7662184626874478ad2fbf0f26063db44fb).
    Keep separate build targets, installations and disposable game folders.
 2. Start fresh processes with the same prepared 26.3 resources. Use the
@@ -158,9 +158,9 @@ all edits after both saves.
 | Route | Optimized prebuilt API |
 
 The engine includes the [first search patch](https://github.com/horizon-rust/horizon/commit/5df23cc4ec536439ea325942bff5e5a6990b0084).
-The later safeguard for mods that override structure terrain is outside
-this build. Neither TerraForged preset registers that provider. Keep
-this preview in a dedicated instance.
+The later safeguards for per-chunk structure terrain and for exclusion
+rules that target concentric sets are outside this build. Use this
+version only with the included presets and no extra packs.
 
 Two fresh stages produced identical archives. Of 148 files, only the
 two manifests and the tile cache implementation changed from dev3. All

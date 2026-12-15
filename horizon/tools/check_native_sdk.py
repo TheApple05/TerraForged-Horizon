@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # First upstream commit with all three Classic APIs. This commit predates
 # the ring-search optimization, so keep the faster preview reproducible too.
 HORIZON_API_REVISION = "1b5317891151b226c9dfdadfeb1fc63bbd7a0c7a"
-# Local replays of the optimized integration have different commit IDs.
-HORIZON_TREE = "5b36aff58ed1d191137e7c86aa74f1f930e71508"
+# Local merges of the search fix have different commits but the same tree.
+HORIZON_TREE = "1df7def398ebd4afa9c08a637fa3f22e85757b63"
 
 
 def checked_revision(horizon: Path) -> str:

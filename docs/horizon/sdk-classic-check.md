@@ -1,7 +1,7 @@
 # TerraForged Classic development check
 
-The [dev4 load and save check](sdk-load-save.md) covers the current
-development package. The results below describe earlier builds. In
+The [dev4 load and save check](sdk-load-save.md) covers the first faster
+preview. The results below describe earlier builds. In
 particular, the last installation in this report used
 [dev3 source and build steps](https://github.com/TheApple05/TerraForged-Horizon/blob/e119a7662184626874478ad2fbf0f26063db44fb/horizon/native-sdk/README.md).
 Use those steps to reproduce dev3 and keep its worlds separate.

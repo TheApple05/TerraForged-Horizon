@@ -7,10 +7,10 @@ Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
 ## Next playable milestones
 
-The [stock client check](sdk-stock-check.md) covers the editor and
-Re-Create. The [Classic client check](sdk-classic-check.md)
-covers spawn and copied saves on earlier builds. The [dev4 check](sdk-load-save.md)
-covers the current package and the stronghold search fix.
+Start with the [dev5 client check](sdk-merged-preview.md) for the current
+package and loading fix. The [stock client check](sdk-stock-check.md)
+covers the editor and Re-Create. The [earlier Classic checks](sdk-classic-check.md)
+cover spawn and copied saves.
 
 **Start a fresh world on the development build.** Try seed `8675309`
 in both presets. Choose **TerraForged Classic** for the
@@ -41,11 +41,10 @@ process interruption during a 64-chunk edit kept only one chunk of the
 change. Preserve the entire original save and its runtime. Use the copy
 tool for experiments only.
 
-Classic dev4 adds a [loading and saving fix](sdk-load-save.md) for
-worlds near a possible stronghold. Chunks only need the searches that
-can affect them. A full structure lookup can finish the rest. Include
-seed `3996` at continent size `5300` and control seed `3244` in the
-next candidate check. Time Save and Quit immediately after reopening
+Classic dev4 introduced a [loading and saving fix](sdk-load-save.md) for
+worlds near a possible stronghold. Dev5 tests the change separately
+on top of the three merged APIs. Include seed `3996` at continent size
+`5300` and control seed `3244` in each candidate check. Time Save and Quit immediately after reopening
 as well as after creation. Reopen a copy in a fresh process and check
 the edited blocks, inventory, spawn and world settings on disk.
 
@@ -75,8 +74,9 @@ The [SDK tests and package check](sdk-load-save.md#check-against-merged-horizon)
 passed on that source. On December 14, 2026, launcher 0.2.109 listed
 `nightly-2026-12-13-7ec3f5b` as its newest Nightly. It includes the spawn
 hook. Classic still needs the mapper and feature queries in a published
-build. Check [the stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
-separately before changing the playable preview.
+build. The [stronghold fix](https://github.com/horizon-rust/horizon/pull/24036)
+has since [merged](https://github.com/horizon-rust/horizon/commit/3edd64cf965d345b02fd1ffa98d76e25e9229591).
+Use a build with all four changes for the next preview.
 
 1. **Retest spawn on a signed build.** Keep the same three
    stock seeds as controls. Add the two failure cases covered by the

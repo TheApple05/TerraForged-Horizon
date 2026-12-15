@@ -17,7 +17,7 @@ from check_native_sdk import ROOT, checked_revision
 from stage_classic_datapack import generated_files
 
 MIXINS_REVISION = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
-VERSION = "0.2.0-classic.dev4"
+VERSION = "0.2.0-classic.dev5"
 GEOLOGY = {
     "bryce": "bryce_surface",
     "stone_forest": "stone_forest_surface",
