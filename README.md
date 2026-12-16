@@ -8,6 +8,8 @@ The **Minecraft Java 26.2 Fabric and NeoForge port** lives separately in [TerraF
 
 [Build Classic](horizon/native-sdk/README.md) for Minecraft Java 26.3 on Windows x64 with Vulkan. This development branch uses [the merged Horizon code](https://github.com/horizon-rust/horizon/commit/1daf1291092fefb78a223b81972bbe8bdea728a8) with fixes for stronghold searches and loading saved chunks. Start a fresh singleplayer world with seed `8675309`. Choose **TerraForged Classic** for 17 biome variants or **TerraForged** for editable terrain. Keep previous worlds on their original installations.
 
+[Windows playtest and load times](docs/horizon/sdk-classic-dev8.md) cover signed-in Play, the 17 biomes, all 27 editor settings, a 45-minute trip, saved edits and crash recovery. This developer build still needs a matching published game and SDK before release.
+
 ## Windows 0.1.0
 
 The first stable release targets **Windows x64 Vulkan, Minecraft 26.3, singleplayer and the bundled default preset, with TerraForged alone**. Download [TerraForged 0.1.0](https://github.com/TheApple05/TerraForged-Horizon/releases/tag/v0.1.0), then follow the [Windows installation guide](docs/horizon/windows-0.1.0-release.md). It includes the native source HMOD, compatible launcher, matching project source and checksums. Native compilation and your own Minecraft resources are required.

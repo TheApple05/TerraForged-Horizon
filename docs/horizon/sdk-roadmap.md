@@ -30,17 +30,21 @@ player underwater on the pinned Nightly.
 
 ## What works in the development build
 
-The editor kept distinct settings after switching worlds with the same
-seed. All 17 Classic biome checks and all three placement comparisons
-passed. Across two groups of 11 survival worlds each, every observed start
-and respawn was dry. A separate terrain sweep found at least one dry
-height near every suggestion for 4096 seeds at two continent sizes.
-Only the played worlds tested real player clearance and fluids.
+The [dev8 Windows tests](sdk-classic-dev8.md) cover all 27 editor
+controls and a restart with three worlds sharing a seed. The 17 Classic
+biome samples and the three isolated placement comparisons matched their
+references. All 16 survival cases had dry starts and respawns. These are
+observed cases. The [earlier terrain sweep](sdk-classic-check.md#spawn-and-respawn)
+checked 4096 seeds at two continent sizes for nearby dry land. Only the
+played worlds tested player collision and fluids.
 
-A copy of the old save generated across the frontier and reopened. A
-process interruption during a 64-chunk edit kept only one chunk of the
-change. Preserve the entire original save and its runtime. Use the copy
-tool for experiments only.
+A converted copy of a 0.1.0 world generated across its frontier and
+reopened. The original stayed unchanged. The active player ID changed in
+offline copies. Keep older worlds with their matching installation. In a
+separate interruption test, all previously saved edits survived an exit
+during generation and two further launches. An [earlier interruption](sdk-classic-check.md#interrupted-saves)
+during a 64-chunk edit kept only one chunk of the change. Choose Save
+and Quit and wait for the title before closing the client.
 
 For load and save checks, start with seed `3996` at continent size
 `5300`. Repeat with `3244`, including a run with that seed first. Time

@@ -88,8 +88,9 @@ for survival, decoration and copied-save comparisons.
 
 ## What was checked in dev8
 
-On Windows x64 all eight SDK tests passed. Two stages of
+On Windows x64 all eight SDK tests passed. Three stages of
 `0.2.0-classic.dev8` produced identical HMODs with 148 files each.
+One used freshly prepared resources from the pinned engine.
 The packaged files matched the staging directory, including all three
 licenses. Compared with dev7, only the package version and the engine
 revision changed in the two manifests. To reproduce the exact archive
@@ -99,6 +100,11 @@ hash below, preserve the Windows CRLF line endings of the license files.
 | --- | --- |
 | Size | 216,279 bytes |
 | SHA-256 | `7095b189d954223c8fa1e7af3d2ec64e962346728d56202616c8b94d0530dbf5` |
+
+The [Windows playtest](../../docs/horizon/sdk-classic-dev8.md) covers
+the authenticated launcher, all 17 biome targets, the three isolated
+placement comparisons, 27 editor controls, a long trip and recovery.
+Dev8 still needs a matching published game and SDK for release.
 
 ## Earlier dev6 tests
 
