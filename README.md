@@ -1,14 +1,21 @@
 # TerraForged for Horizon
 
-An independent, **unofficial native Rust port of TerraForged** for [Horizon](https://github.com/TheApple05/horizon), targeting Minecraft **26.3**.
+An independent, **unofficial native Rust port of TerraForged** for [Horizon](https://github.com/horizon-rust/horizon), targeting Minecraft **26.3**.
 
 The **Minecraft Java 26.2 Fabric and NeoForge port** lives separately in [TerraForged-26.2](https://github.com/TheApple05/TerraForged-26.2).
 
-## Classic dev8 for Windows
+## Play the 0.2 preview
 
-[Build Classic](horizon/native-sdk/README.md) for Minecraft Java 26.3 on Windows x64 with Vulkan. This development branch uses [the merged Horizon code](https://github.com/horizon-rust/horizon/commit/1daf1291092fefb78a223b81972bbe8bdea728a8) with fixes for stronghold searches and loading saved chunks. Start a fresh singleplayer world with seed `8675309`. Choose **TerraForged Classic** for 17 biome variants or **TerraForged** for editable terrain. Keep previous worlds on their original installations.
+[Download the native mod](https://github.com/TheApple05/TerraForged-Horizon/releases/tag/v0.2.0-preview.1) · [Installation and build instructions](horizon/native-sdk/README.md) · [Windows checks](docs/horizon/preview-1.md)
 
-[Windows playtest and load times](docs/horizon/sdk-classic-dev8.md) cover signed-in Play, the 17 biomes, all 27 editor settings, a 45-minute trip, saved edits and crash recovery. This developer build still needs a matching published game and SDK before release.
+Use **Horizon Nightly 7ec3f5b** for Minecraft Java 26.3. Create a fresh singleplayer world on Windows x64 with Vulkan. Under **World**, cycle the world type to choose either preset.
+
+| Preset | What to try |
+| --- | --- |
+| TerraForged | Open **Customize**, change continent size, then choose **Done**. Each world keeps its own settings. |
+| TerraForged Classic | Try seed `8675309` for 17 biome variants, Bryce towers, Stone Forest spires and Marshland pools. The preset is fixed. |
+
+Keep previous worlds on their original builds. This preview uses its own climate selection for Classic, so the [older development tour](docs/horizon/sdk-classic-dev8.md) has different landmarks. Only install native mods you trust. The launcher compiles the source and runs it with the game's permissions.
 
 ## Windows 0.1.0
 

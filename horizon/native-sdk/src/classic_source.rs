@@ -171,8 +171,34 @@ fn column(sampler: &KernelSampler, qx: i32, qz: i32) -> Column {
     }
 }
 
-pub(super) fn biome_at(sampler: &KernelSampler, [x, y, z]: [i32; 3]) -> &'static str {
-    column(sampler, x, z).at(y)
+fn cached_biome(
+    seed: i64,
+    [x, y, z]: [i32; 3],
+    sample: impl FnOnce(i32, i32) -> Column,
+) -> &'static str {
+    // One worker asks for the same 4x4 quart columns at every height.
+    // Cache only those columns. The source is exclusively for the fixed
+    // preset, and no thread keeps a sampler or another world's tiles alive.
+    type Slot = std::cell::Cell<Option<((i64, i32, i32), Column)>>;
+    thread_local! {
+        static COLUMNS: [Slot; 16] = const { [const { Slot::new(None) }; 16] };
+    }
+    let key = (seed, x, z);
+    COLUMNS.with(|slots| {
+        let slot = &slots[((z & 3) * 4 + (x & 3)) as usize];
+        if let Some((cached, col)) = slot.get()
+            && cached == key
+        {
+            return col.at(y);
+        }
+        let col = sample(x, z);
+        slot.set(Some((key, col)));
+        col.at(y)
+    })
+}
+
+pub(super) fn feature_biome(sampler: &KernelSampler, seed: i64, pos: [i32; 3]) -> &'static str {
+    cached_biome(seed, pos, |x, z| column(sampler, x, z))
 }
 
 impl BiomeSource for ClassicSource {
@@ -181,25 +207,7 @@ impl BiomeSource for ClassicSource {
     }
 
     fn noise_biome(&self, [x, y, z]: [i32; 3], seed: i64) -> u16 {
-        // One worker asks for the same 4x4 quart columns at every height.
-        // Cache only those columns. The source is exclusively for the fixed
-        // preset, and no thread keeps a sampler or another world's tiles alive.
-        type Slot = std::cell::Cell<Option<((i64, i32, i32), Column)>>;
-        thread_local! {
-            static COLUMNS: [Slot; 16] = const { [const { Slot::new(None) }; 16] };
-        }
-        let key = (seed, x, z);
-        let biome = COLUMNS.with(|slots| {
-            let slot = &slots[((z & 3) * 4 + (x & 3)) as usize];
-            if let Some((cached, col)) = slot.get()
-                && cached == key
-            {
-                return col.at(y);
-            }
-            let col = column(&self.0.sampler(seed), x, z);
-            slot.set(Some((key, col)));
-            col.at(y)
-        });
+        let biome = cached_biome(seed, [x, y, z], |x, z| column(&self.0.sampler(seed), x, z));
         biomes()
             .position(|id| id == biome)
             .expect("declared Classic biome") as u16
@@ -255,7 +263,7 @@ mod tests {
                     let quart = [x, y, 21];
                     assert_eq!(
                         ids[source.noise_biome(quart, seed) as usize],
-                        biome_at(&kernel, quart)
+                        column(&kernel, x, 21).at(y)
                     );
                 }
             }

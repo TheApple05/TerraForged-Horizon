@@ -1,12 +1,13 @@
 //! Classic decoration for the fixed TerraForged Classic preset. The feature API
 //! receives a seed and a feature config, but no per-level density-node settings.
-use super::Terrain;
+use super::{Terrain, classic_source::feature_biome};
 use mod_api::{
     BlockKey, BlockState, BlockUpdateFlags, DatapackField, DatapackFieldKind, DatapackValue,
     FeatureContext, FeatureError, FeatureType, HeightmapType, Identifier, Registrar, ServerHost,
     TagKey,
 };
 use std::sync::{Arc, Mutex, OnceLock};
+use terraforged_native_core::kernel_sampler::KernelSampler;
 use terraforged_native_core::{
     classic_pillars,
     marsh_sampler::{MarshSampler, Material as MarshMaterial},
@@ -64,7 +65,7 @@ pub(super) fn register(registrar: &mut dyn Registrar, terrain: Arc<Terrain>, gro
             DatapackFieldKind::Bool,
         )],
         Pillars {
-            terrain,
+            terrain: terrain.clone(),
             ground,
             blocks,
             cached: Mutex::default(),
@@ -89,6 +90,7 @@ pub(super) fn register(registrar: &mut dyn Registrar, terrain: Arc<Terrain>, gro
         "swamp_surface",
         fields.into(),
         Marsh {
+            terrain,
             sampler: MarshSampler::new().expect("fixed marsh graph"),
             materials,
         },
@@ -129,15 +131,15 @@ impl Pillars {
 }
 
 /// In quart units a ring is four blocks. Only the cardinal axes are sampled.
-fn taper(ctx: &mut dyn FeatureContext, [qx, qy, qz]: [i32; 3], biome: &str) -> Option<f32> {
+fn taper(kernel: &KernelSampler, seed: i64, [qx, qy, qz]: [i32; 3], biome: &str) -> f32 {
     for r in 1..=4 {
         for (x, z) in [(qx + r, qz), (qx - r, qz), (qx, qz + r), (qx, qz - r)] {
-            if !ctx.noise_biome_is([x, qy, z], biome)? {
-                return Some(r as f32 * 0.25);
+            if feature_biome(kernel, seed, [x, qy, z]) != biome {
+                return r as f32 * 0.25;
             }
         }
     }
-    Some(1.0)
+    1.0
 }
 
 impl FeatureType for Pillars {
@@ -145,7 +147,8 @@ impl FeatureType for Pillars {
         let Some(DatapackValue::Bool(stone)) = ctx.config().get("stone_forest").cloned() else {
             return Err(failure("missing stone_forest flag"));
         };
-        let (Some(seed), Some(sea), Some(max)) = (ctx.seed(), ctx.sea_level(), ctx.max_y()) else {
+        let sea = self.terrain.preset.world.properties.sea_level;
+        let (Some(seed), Some(max)) = (ctx.seed(), ctx.max_y()) else {
             return Ok(false);
         };
         let tags = self
@@ -172,16 +175,14 @@ impl FeatureType for Pillars {
                     continue;
                 }
                 let quart = [x >> 2, surface >> 2, z >> 2];
-                if ctx.noise_biome_is(quart, biome) != Some(true)
+                if feature_biome(&kernel, seed, quart) != biome
                     || !tags
                         .iter()
                         .any(|&tag| ctx.block_in_tag([x, surface, z], tag) == Some(true))
                 {
                     continue;
                 }
-                let Some(edge) = taper(ctx, quart, biome) else {
-                    return Ok(changed);
-                };
+                let edge = taper(&kernel, seed, quart, biome);
                 let cell = kernel.sample(x, z).map_err(failure)?;
                 let mask =
                     classic_pillars::mask(cell.biome_region_edge, cell.river_mask, cell.gradient)
@@ -220,6 +221,7 @@ impl FeatureType for Pillars {
 const MARSH_FIELDS: [&str; 3] = ["clay_material", "gravel_material", "dirt_material"];
 
 struct Marsh {
+    terrain: Arc<Terrain>,
     sampler: MarshSampler,
     materials: [(&'static str, BlockKey); 3],
 }
@@ -259,9 +261,11 @@ fn wet(ctx: &dyn FeatureContext, state: BlockState) -> bool {
 
 impl FeatureType for Marsh {
     fn place(&self, ctx: &mut dyn FeatureContext, origin: [i32; 3]) -> Result<bool, FeatureError> {
-        let Some(water_y) = ctx.sea_level().and_then(|y| y.checked_sub(1)) else {
+        let water_y = self.terrain.preset.world.properties.sea_level - 1;
+        let Some(seed) = ctx.seed() else {
             return Ok(false);
         };
+        let kernel = self.terrain.sampler(seed);
         let [clay, gravel, dirt] = MARSH_FIELDS.map(|key| self.material(ctx, key));
         let (clay, gravel, dirt) = (clay?, gravel?, dirt?);
         let material = |x, y, z| match self.sampler.material(x, y, z, water_y) {
@@ -280,9 +284,10 @@ impl FeatureType for Marsh {
                     return Ok(changed);
                 };
                 let quart = [x >> 2, surface >> 2, z >> 2];
-                if ctx.noise_biome_is(quart, "minecraft:swamp") != Some(true)
-                    && ctx.noise_biome_is(quart, "reterraforged:marshland") != Some(true)
-                {
+                if !matches!(
+                    feature_biome(&kernel, seed, quart),
+                    "minecraft:swamp" | "reterraforged:marshland"
+                ) {
                     continue;
                 }
                 if self.sampler.biome_info(x, z) > 0.0 {

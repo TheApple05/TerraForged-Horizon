@@ -1,6 +1,9 @@
 use serde_json::Value;
 use std::{collections::BTreeMap, error::Error, fs::File, io::Read, path::Path};
-use terraforged_native_adapter::{preset::CellPresetInput, router::default_router};
+use terraforged_native_adapter::{
+    preset::CellPresetInput,
+    router::{default_router, public_settings},
+};
 
 const PRESET: &str = include_str!("../../../tests/fixtures/kernel-v1/preset.json");
 const STEMS: &str =
@@ -48,18 +51,21 @@ fn stock_preset(root: &Path) -> Result<Value, Box<dyn Error>> {
     }
     planner.apply_to_stock_settings(&registry(root, "densities.json")?, &mut settings)?;
     settings["spawn_target"] = Value::Array(Vec::new());
-    let mut stems: Value = serde_json::from_str(STEMS)?;
-    stems["dimensions"]["minecraft:overworld"]["generator"]["settings"] = settings;
-    Ok(stems)
+    Ok(settings)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let resources = std::env::args_os()
+    let input = std::env::args_os()
         .nth(1)
-        .ok_or("Pass prepared Horizon 26.3 resources")?;
-    serde_json::to_writer(
-        std::io::stdout().lock(),
-        &stock_preset(Path::new(&resources))?,
-    )?;
+        .ok_or("Pass --public or prepared Horizon 26.3 resources")?;
+    let settings = if input == "--public" {
+        let preset = CellPresetInput::from_json(PRESET)?;
+        public_settings(&preset.kernel, &preset.original["caves"])?
+    } else {
+        stock_preset(Path::new(&input))?
+    };
+    let mut stems: Value = serde_json::from_str(STEMS)?;
+    stems["dimensions"]["minecraft:overworld"]["generator"]["settings"] = settings;
+    serde_json::to_writer(std::io::stdout().lock(), &stems)?;
     Ok(())
 }

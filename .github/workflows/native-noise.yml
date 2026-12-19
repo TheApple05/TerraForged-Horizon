@@ -115,7 +115,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: horizon-rust/horizon
-          ref: 1daf1291092fefb78a223b81972bbe8bdea728a8
+          ref: 7ec3f5b46c2cd06bff377e8080bffef3e7edff19
           path: build/qa/horizon/sdk-source
           persist-credentials: false
       - name: Install the SDK toolchain
@@ -126,3 +126,5 @@ jobs:
           cargo fetch --locked --manifest-path horizon/native-adapter/Cargo.toml
       - name: Check TerraForged native SDK source and tests
         run: python horizon/tools/check_native_sdk.py --horizon build/qa/horizon/sdk-source --output build/qa/sdk-check
+      - name: Verify public presets without game files
+        run: python -m unittest discover -s horizon/tools -p 'test_public_*.py'

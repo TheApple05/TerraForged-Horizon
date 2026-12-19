@@ -200,6 +200,47 @@ fn slide(input: Value) -> Value {
 }
 
 pub fn default_router(preset: &KernelPreset, caves: &Value) -> Result<RouterPlan> {
+    router_plan(preset, caves, false)
+}
+
+/// Self-contained settings for a registry package. Only TerraForged formulas
+/// are expanded. Climate, caves and surface rules refer to game IDs.
+pub fn public_settings(preset: &KernelPreset, caves: &Value) -> Result<Value> {
+    let mut plan = router_plan(preset, caves, true)?;
+    let depth = json!("minecraft:overworld/depth");
+    // A constant slope keeps the contour on the kernel's quantized height.
+    // Use the same slope for the preliminary surface and aquifer queries.
+    let slope = mul(
+        json!(4.0),
+        unary("quarter_negative", mul(depth.clone(), json!(5.0))),
+    );
+    plan.definitions.insert(
+        "minecraft:overworld/sloped_cheese".into(),
+        slope.to_string(),
+    );
+    plan.definitions
+        .insert("minecraft:overworld/factor".into(), "5.0".into());
+    let mut settings = json!({
+        "noise": {"min_y": -64, "height":384},
+        "default_block":"minecraft:stone",
+        "default_fluid":"minecraft:water",
+        "sea_level":preset.world.properties.sea_level,
+        "material_rule":"minecraft:overworld",
+        "spawn_target":[],
+        "aquifers":{
+            "barrier":noise("aquifer_barrier",0.5),
+            "fluid_level_floodedness":noise("aquifer_fluid_level_floodedness",0.75),
+            "fluid_level_spread":noise("aquifer_fluid_level_spread",0.65),
+            "lava":noise("aquifer_lava",1.0),
+            "exclusion":add(depth,json!(-0.85)),
+            "surface_level":plan.router["chunk_surface_level"].clone()
+        }
+    });
+    plan.apply_to_stock_settings(&BTreeMap::new(), &mut settings)?;
+    Ok(settings)
+}
+
+fn router_plan(preset: &KernelPreset, caves: &Value, public: bool) -> Result<RouterPlan> {
     // Broader numerical presets remain supported by the kernel. This first
     // world plan requires the current overworld's actual vertical envelope.
     let world = &preset.world.properties;
@@ -263,24 +304,37 @@ pub fn default_router(preset: &KernelPreset, caves: &Value) -> Result<RouterPlan
         "minecraft:overworld/jaggedness",
         add(json!(0.0), json!(0.0)),
     );
-    let source_entrances = "terraforged:source/caves/entrances";
-    let source_spaghetti = "terraforged:source/caves/spaghetti_2d";
-    put(
-        "minecraft:overworld/caves/entrances",
-        probability(entrance, json!(source_entrances)),
-    );
-    put(
-        "minecraft:overworld/caves/spaghetti_2d",
-        probability(spaghetti, json!(source_spaghetti)),
-    );
-    plan.aliases.push((
-        source_entrances.into(),
-        "minecraft:overworld/caves/entrances".into(),
-    ));
-    plan.aliases.push((
-        source_spaghetti.into(),
-        "minecraft:overworld/caves/spaghetti_2d".into(),
-    ));
+    let (entrance_node, spaghetti_node) = if public {
+        // The installed game resolves these two named helpers. The public
+        // preset never needs a copy of the player's density registry.
+        (
+            probability(entrance, json!("minecraft:overworld/caves/entrances")),
+            probability(spaghetti, json!("minecraft:overworld/caves/spaghetti_2d")),
+        )
+    } else {
+        let source_entrances = "terraforged:source/caves/entrances";
+        let source_spaghetti = "terraforged:source/caves/spaghetti_2d";
+        put(
+            "minecraft:overworld/caves/entrances",
+            probability(entrance, json!(source_entrances)),
+        );
+        put(
+            "minecraft:overworld/caves/spaghetti_2d",
+            probability(spaghetti, json!(source_spaghetti)),
+        );
+        plan.aliases.push((
+            source_entrances.into(),
+            "minecraft:overworld/caves/entrances".into(),
+        ));
+        plan.aliases.push((
+            source_spaghetti.into(),
+            "minecraft:overworld/caves/spaghetti_2d".into(),
+        ));
+        (
+            json!("minecraft:overworld/caves/entrances"),
+            json!("minecraft:overworld/caves/spaghetti_2d"),
+        )
+    };
     let sloped = json!("minecraft:overworld/sloped_cheese");
     let cave_layer = mul(json!(4.0), unary("square", noise("cave_layer", 8.0)));
     let sloped_caves = add(
@@ -295,12 +349,9 @@ pub fn default_router(preset: &KernelPreset, caves: &Value) -> Result<RouterPlan
         clamp(add(json!(1.5), mul(json!(-0.64), sloped.clone())), 0.0, 0.5),
     );
     let underground = min(
-        min(
-            add(cave_layer, sloped_caves),
-            json!("minecraft:overworld/caves/entrances"),
-        ),
+        min(add(cave_layer, sloped_caves), entrance_node.clone()),
         add(
-            json!("minecraft:overworld/caves/spaghetti_2d"),
+            spaghetti_node,
             json!("minecraft:overworld/caves/spaghetti_roughness_function"),
         ),
     );
@@ -316,10 +367,7 @@ pub fn default_router(preset: &KernelPreset, caves: &Value) -> Result<RouterPlan
     let entrances = if entrance > 0.0 {
         min(
             sloped.clone(),
-            mul(
-                json!(5.0),
-                interpolated(json!("minecraft:overworld/caves/entrances"), 4, 8),
-            ),
+            mul(json!(5.0), interpolated(entrance_node.clone(), 4, 8)),
         )
     } else {
         sloped.clone()

@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use mod_api::{
-    BiomeMapper, BiomeMapperType, ClientHost, DensityFunction, DensityFunctionType, Flow, Hooks,
-    PresetSpawnCenter, RegisterPresetEditorsEvent, Registrar, RegistrationContext,
-    ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
-    ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent, ScreenRenderPostEvent,
+    ClientHost, DensityFunction, DensityFunctionType, Flow, Hooks, PresetSpawnCenter,
+    RegisterPresetEditorsEvent, Registrar, RegistrationContext, ScreenClosingEvent,
+    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent,
+    ScreenMouseDraggedPreEvent, ScreenRenderPostEvent,
 };
 use serde_json::Value;
 use terraforged_native_adapter::{
@@ -17,7 +17,6 @@ use terraforged_native_adapter::{
 };
 use terraforged_native_core::{
     cell::Cell,
-    classic_biomes,
     density_primitives::{CellField, clamp_to_nearest_unit},
     graph::{GraphError, Noise},
     heightmap::Heightmap,
@@ -28,6 +27,8 @@ use terraforged_native_core::{
 const PRESET: &str = include_str!("../../tests/fixtures/kernel-v1/preset.json");
 const NOISES: &str = include_str!("../../tests/fixtures/kernel-v1/noise-registry.json");
 
+#[path = "classic_source.rs"]
+mod classic_source;
 #[path = "customize.rs"]
 mod customize;
 #[path = "features.rs"]
@@ -169,7 +170,7 @@ struct SpawnCenter(Arc<TerrainCatalog>);
 
 impl PresetSpawnCenter for SpawnCenter {
     fn center(&self, seed: i64, overworld: &mod_api::Compound) -> Option<[i32; 2]> {
-        // The editor checks that every cell (and the Classic mapper) agrees.
+        // The editor checks that all density nodes agree.
         let mut dimensions = mod_api::Compound::from([(
             "minecraft:overworld".into(),
             mod_api::Tag::Compound(overworld.clone()),
@@ -232,61 +233,6 @@ fn land_search_center(
         }
     }
     Ok(center)
-}
-
-const CLASSIC_VARIANTS: &str = "/miscellaneous/classicBiomeVariants";
-
-struct ClassicMapperType(Arc<TerrainCatalog>);
-
-impl BiomeMapperType for ClassicMapperType {
-    fn decode(&self, config: &str) -> Result<Arc<dyn BiomeMapper>, String> {
-        let settings: Value = serde_json::from_str(config).map_err(|err| err.to_string())?;
-        let terrain = self.0.terrain(Some(&settings))?.bind();
-        let enabled = settings[CLASSIC_VARIANTS]
-            .as_bool()
-            .or_else(|| self.0.defaults.pointer(CLASSIC_VARIANTS)?.as_bool())
-            .ok_or("missing TerraForged classic biome setting")?;
-        Ok(Arc::new(ClassicMapper { terrain, enabled }))
-    }
-}
-
-struct ClassicMapper {
-    terrain: BoundTerrain,
-    enabled: bool,
-}
-
-impl BiomeMapper for ClassicMapper {
-    fn additional_biomes(&self) -> Vec<String> {
-        if self.enabled {
-            classic_biomes::VARIANTS.map(str::to_owned).into()
-        } else {
-            Vec::new()
-        }
-    }
-
-    fn map(&self, base_biome: &str, [x, y, z]: [i32; 3], seed: i64) -> Result<Option<u16>, String> {
-        if !self.enabled || y < 0 || !classic_biomes::eligible(base_biome) {
-            return Ok(None);
-        }
-        let sampler = self.terrain.sampler(seed);
-        let cell = sampler
-            .sample(x.wrapping_mul(4), z.wrapping_mul(4))
-            .map_err(|err| err.to_string())?;
-        let terrain = sampler
-            .heightmap()
-            .terrains
-            .get(cell.terrain)
-            .ok_or("TerraForged biome terrain identity missing")?;
-        let biome = classic_biomes::select(base_biome, &cell, terrain);
-        if biome == base_biome {
-            return Ok(None);
-        }
-        let index = classic_biomes::VARIANTS
-            .iter()
-            .position(|id| *id == biome)
-            .ok_or("TerraForged selected an undeclared biome")?;
-        Ok(Some(index as u16))
-    }
 }
 
 impl DensityFunctionType for DensityType {
@@ -399,8 +345,11 @@ impl Hooks for TerraForged {
         for preset in ["default", "classic"] {
             registrar.register_preset_spawn_center(preset, SpawnCenter(terrain.clone()));
         }
-        registrar.register_density_function_type("cell", DensityType(terrain.clone()));
-        registrar.register_biome_mapper_type("classic", ClassicMapperType(terrain));
+        registrar.register_biome_source(
+            "classic",
+            classic_source::ClassicSource(terrain.bundled.clone().bind()),
+        );
+        registrar.register_density_function_type("cell", DensityType(terrain));
     }
 
     fn server_about_to_start(
@@ -642,44 +591,5 @@ mod tests {
             assert_eq!(provider.center(seed, &stem), Some(expected));
             assert_eq!(provider.center(41, &stem), Some(expected));
         }
-    }
-
-    #[test]
-    fn classic_biome_policy_uses_the_world_configuration() {
-        let catalog = Arc::new(TerrainCatalog::bundled().unwrap());
-        let mapper_type = ClassicMapperType(catalog);
-        let enabled = mapper_type.decode("{}").unwrap();
-        let disabled = mapper_type
-            .decode(r#"{"/miscellaneous/classicBiomeVariants":false}"#)
-            .unwrap();
-        assert_eq!(enabled.additional_biomes(), classic_biomes::VARIANTS);
-        assert!(disabled.additional_biomes().is_empty());
-        assert!(
-            mapper_type
-                .decode(r#"{"/miscellaneous/classicBiomeVariants":2}"#)
-                .is_err()
-        );
-        let seed = 42;
-        // Test the base biome's override policy with real TerraForged cells.
-        for x in (0..128).step_by(8) {
-            let quart = [x, 10, 0];
-            assert_eq!(
-                disabled.map("minecraft:badlands", quart, seed).unwrap(),
-                None
-            );
-            assert_eq!(
-                enabled.map("minecraft:badlands", [x, -1, 0], seed).unwrap(),
-                None
-            );
-            assert_eq!(enabled.map("minecraft:ocean", quart, seed).unwrap(), None);
-            if enabled
-                .map("minecraft:badlands", quart, seed)
-                .unwrap()
-                .is_some()
-            {
-                return;
-            }
-        }
-        panic!("fixture needs a mapped badlands biome");
     }
 }

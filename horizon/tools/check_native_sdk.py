@@ -9,8 +9,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# First upstream commit with the Classic APIs and both singleplayer loading fixes.
-HORIZON_API_REVISION = "1daf1291092fefb78a223b81972bbe8bdea728a8"
+# Signed Nightly for the public native mod. Keep CI and packaging on the same revision.
+HORIZON_API_REVISION = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
 
 
 def checked_revision(horizon: Path) -> str:

@@ -1,4 +1,4 @@
-//! Pack staged source for an exact Horizon revision with no published SDK.
+//! Pack staged source for an exact Horizon revision using the pinned package crate.
 use horizon_mod_package::Package;
 use std::io::{self, Write};
 use std::path::Path;

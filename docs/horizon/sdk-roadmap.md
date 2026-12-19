@@ -5,7 +5,11 @@ reopen on a published Horizon build. Keep [0.1.0](windows-0.1.0-release.md)
 available with its matching runtime while the new path is in development.
 Start with the same Windows x64, Vulkan, Minecraft 26.3 singleplayer scope.
 
-## Next playable milestones
+## Public preview
+
+[0.2.0-preview.1](preview-1.md) ships both presets on the signed 7ec3f5b SDK. It uses a native biome source and authored definitions to keep the package independent of game data. The migration and newer-engine work below remains separate.
+
+## Earlier development milestones
 
 [Classic dev8](../../horizon/native-sdk/README.md) uses one upstream
 Horizon commit. The [dev5 comparison](sdk-merged-preview.md) isolates

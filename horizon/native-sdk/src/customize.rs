@@ -500,7 +500,11 @@ fn visit_targets(
     if let Some(Tag::Compound(mapper)) = generator.get_mut(&"biome_source".into())
         && declared_type(mapper, "terraforged:classic")
     {
-        visit(mapper, "config")?;
+        // A fixed Classic source has no editable biome config. Its spawn
+        // still uses the density nodes even when the host omits the key.
+        if mapper.contains_key(&"config".into()) {
+            visit(mapper, "config")?;
+        }
         return Some(true);
     }
     Some(false)
